@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="Illustrated industrial scene: Foundry bay ? furnace 02">
+<defs><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#4f5553"/><stop offset="1" stop-color="#303735"/></linearGradient><linearGradient id="floor" x2="0" y2="1"><stop stop-color="#282c2b"/><stop offset="1" stop-color="#171c1b"/></linearGradient><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#77888a"/><stop offset="1" stop-color="#465355"/></linearGradient><filter id="soft"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="960" height="540" fill="#202725"/><path d="M0 0h960v338L0 390z" fill="url(#wall)"/><path d="M0 380 960 323v217H0z" fill="url(#floor)"/>
+<g opacity=".52" stroke="#b4b5a8" stroke-width="9"><path d="M0 79 960 38M0 142 960 101M112 0l-18 362M403 0l-8 344M731 0l16 328M909 0l24 325"/></g>
+<g fill="url(#glass)" stroke="#9da49a" stroke-width="5" opacity=".62"><path d="M42 112h126v106H42zM211 104h130v112H211zM374 98h112v107H374z"/></g>
+<path d="M0 376 960 322" stroke="#a3a79d" stroke-width="7" opacity=".35"/><path d="M0 450 960 390M0 506 960 451" stroke="#707a70" stroke-width="3" opacity=".45"/>
+<ellipse cx="526" cy="314" rx="252" ry="28" fill="#d2b56d" opacity=".11" filter="url(#soft)"/>
+<g><path d="M240 430V206h425v224" fill="#363c39" stroke="#95978b" stroke-width="11"/><path d="M285 247h334v160H285z" fill="#1d2422" stroke="#767d72" stroke-width="8"/><path d="M316 379q42-118 84 0 45-166 91 0 42-102 83 0z" fill="#de8440"/><path d="M354 381q24-69 47 0 34-102 66 0 32-72 53 0z" fill="#f2b35a"/><path d="M158 431h602" stroke="#777e74" stroke-width="14"/><path d="M275 187h72m-72 18h72m208-18h70m-70 18h70" stroke="#afb0a3" stroke-width="8"/><path d="M708 284h72v112h-72z" fill="#59615a"/><circle cx="744" cy="319" r="13" fill="#d4a451"/></g>
+<g opacity=".7"><path d="M72 74h220M713 61h182" stroke="#e2c98a" stroke-width="8"/><path d="M104 75v35m184-35v31m456-45v42m182-42v37" stroke="#929b91" stroke-width="7"/><circle cx="194" cy="74" r="9" fill="#e6bb65"/><circle cx="802" cy="61" r="9" fill="#8eab97"/></g>
+<rect x="0" y="0" width="960" height="540" fill="none" stroke="#131918" stroke-width="22" opacity=".48"/>
+</svg>

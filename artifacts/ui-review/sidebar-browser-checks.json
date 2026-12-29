@@ -1,0 +1,605 @@
+[
+  {
+    "label": "Desktop expanded",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": null,
+    "tooltip": [],
+    "theme": "dark",
+    "screenshot": "sidebar-desktop-expanded-1440x900.png"
+  },
+  {
+    "label": "Desktop collapsed",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Expand sidebar",
+    "tooltip": [],
+    "theme": "dark",
+    "screenshot": "sidebar-desktop-collapsed-1440x900.png"
+  },
+  {
+    "label": "Desktop pointer hover",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Expand sidebar",
+    "tooltip": [
+      "Live monitoring"
+    ],
+    "theme": "dark",
+    "screenshot": "sidebar-desktop-collapsed-tooltip-1440x900.png"
+  },
+  {
+    "label": "Navigation via compact icon",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Live monitoring",
+    "tooltip": [
+      "Live monitoring"
+    ],
+    "theme": "dark"
+  },
+  {
+    "label": "Reopened on same route without reload",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": "Collapse sidebar",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Enter and Space on toggle",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": "Collapse sidebar",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Browser reload with saved preference",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": null,
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Keyboard focus on workspace selector",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Workspace facility",
+    "tooltip": [
+      "Operations workspace\nIndustrial safety"
+    ],
+    "theme": "dark"
+  },
+  {
+    "label": "Keyboard tooltip",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Live monitoring",
+    "tooltip": [
+      "Live monitoring"
+    ],
+    "theme": "dark",
+    "screenshot": "sidebar-desktop-keyboard-tooltip-1440x900.png"
+  },
+  {
+    "label": "Light theme compact",
+    "viewport": [
+      1440,
+      900
+    ],
+    "docWidth": 1425,
+    "clientWidth": 1425,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Switch to dark theme",
+    "tooltip": [],
+    "theme": "light",
+    "screenshot": "sidebar-desktop-light-1440x900.png"
+  },
+  {
+    "label": "Tablet expanded",
+    "viewport": [
+      768,
+      900
+    ],
+    "docWidth": 753,
+    "clientWidth": 753,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": null,
+    "tooltip": [],
+    "theme": "dark",
+    "screenshot": "sidebar-tablet-expanded-768x900.png"
+  },
+  {
+    "label": "Tablet collapsed",
+    "viewport": [
+      768,
+      900
+    ],
+    "docWidth": 753,
+    "clientWidth": 753,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Expand sidebar",
+    "tooltip": [],
+    "theme": "dark",
+    "screenshot": "sidebar-tablet-collapsed-768x900.png"
+  },
+  {
+    "label": "Tablet reopened",
+    "viewport": [
+      768,
+      900
+    ],
+    "docWidth": 753,
+    "clientWidth": 753,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": "Collapse sidebar",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Closed drawer skips sidebar on Tab",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/",
+    "visible": false,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": null,
+    "controlSize": null,
+    "controlClickable": false,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Open navigation",
+    "tooltip": [],
+    "theme": "dark",
+    "screenshot": "sidebar-mobile-closed-390x844.png"
+  },
+  {
+    "label": "Open drawer with saved desktop collapse",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": "Close navigation",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Close navigation",
+    "tooltip": [],
+    "theme": "dark",
+    "screenshot": "sidebar-mobile-drawer-390x844.png"
+  },
+  {
+    "label": "Focus wraps in both directions",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": "Close navigation",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Close navigation",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Escape restores menu focus",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/",
+    "visible": false,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": null,
+    "controlSize": null,
+    "controlClickable": false,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Open navigation",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Close button restores menu focus",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/",
+    "visible": false,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": null,
+    "controlSize": null,
+    "controlClickable": false,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Open navigation",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Backdrop restores menu focus",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/",
+    "visible": false,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": null,
+    "controlSize": null,
+    "controlClickable": false,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Open navigation",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Navigation closes drawer",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/monitoring",
+    "visible": false,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": null,
+    "controlSize": null,
+    "controlClickable": false,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Open navigation",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Tablet resize restores saved rail and keyboard control",
+    "viewport": [
+      768,
+      900
+    ],
+    "docWidth": 753,
+    "clientWidth": 753,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 76,
+    "contentLeft": 76,
+    "control": "Expand sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Expand sidebar",
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Reload with expanded preference",
+    "viewport": [
+      1024,
+      768
+    ],
+    "docWidth": 1009,
+    "clientWidth": 1009,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": null,
+    "tooltip": [],
+    "theme": "dark"
+  },
+  {
+    "label": "Keyboard selection shared with top bar",
+    "viewport": [
+      1024,
+      768
+    ],
+    "docWidth": 1009,
+    "clientWidth": 1009,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 254,
+    "control": "Collapse sidebar",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "expanded",
+    "active": "Workspace facility",
+    "tooltip": [],
+    "theme": "dark",
+    "facility": "North Assembly"
+  },
+  {
+    "label": "Mobile drawer reflects selected facility",
+    "viewport": [
+      390,
+      844
+    ],
+    "docWidth": 390,
+    "clientWidth": 390,
+    "route": "/monitoring",
+    "visible": true,
+    "sidebarWidth": 254,
+    "contentLeft": 0,
+    "control": "Close navigation",
+    "controlSize": [
+      40,
+      40
+    ],
+    "controlClickable": true,
+    "logoSeparate": true,
+    "brandFits": true,
+    "preference": "collapsed",
+    "active": "Workspace facility",
+    "tooltip": [],
+    "theme": "dark"
+  }
+]

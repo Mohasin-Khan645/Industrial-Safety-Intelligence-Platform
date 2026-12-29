@@ -1,0 +1,422 @@
+[
+  {
+    "w": 1366,
+    "h": 690,
+    "mode": "collapsed",
+    "modules": [
+      {
+        "route": "/",
+        "heading": "Command center",
+        "active": "Command center",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/monitoring",
+        "heading": "Live monitoring",
+        "active": "Live monitoring",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/detections",
+        "heading": "Detection events",
+        "active": "Detection intelligence",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/incidents",
+        "heading": "Incident management",
+        "active": "Incidents",
+        "width": 1366,
+        "available": 1366
+      },
+      {
+        "route": "/alerts",
+        "heading": "Alert centre",
+        "active": "Alerts",
+        "width": 1366,
+        "available": 1366
+      },
+      {
+        "route": "/cameras",
+        "heading": "Camera management",
+        "active": "Cameras",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/facilities",
+        "heading": "Factories & zones",
+        "active": "Factories & zones",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/analytics",
+        "heading": "Analytics & reports",
+        "active": "Analytics & reports",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/evidence",
+        "heading": "Evidence library",
+        "active": "Evidence library",
+        "width": 1366,
+        "available": 1366
+      },
+      {
+        "route": "/models",
+        "heading": "AI model management",
+        "active": "AI model management",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/users",
+        "heading": "Users & permissions",
+        "active": "Users & permissions",
+        "width": 1366,
+        "available": 1366
+      },
+      {
+        "route": "/audit",
+        "heading": "Activity trail",
+        "active": "Audit logs",
+        "width": 1366,
+        "available": 1366
+      },
+      {
+        "route": "/health",
+        "heading": "System health",
+        "active": "System health",
+        "width": 1351,
+        "available": 1351
+      },
+      {
+        "route": "/settings",
+        "heading": "Settings",
+        "active": "Settings",
+        "width": 1366,
+        "available": 1366
+      }
+    ]
+  },
+  {
+    "w": 768,
+    "h": 900,
+    "mode": "expanded",
+    "modules": [
+      {
+        "route": "/",
+        "heading": "Command center",
+        "active": "Command center",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/monitoring",
+        "heading": "Live monitoring",
+        "active": "Live monitoring",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/detections",
+        "heading": "Detection events",
+        "active": "Detection intelligence",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/incidents",
+        "heading": "Incident management",
+        "active": "Incidents",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/alerts",
+        "heading": "Alert centre",
+        "active": "Alerts",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/cameras",
+        "heading": "Camera management",
+        "active": "Cameras",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/facilities",
+        "heading": "Factories & zones",
+        "active": "Factories & zones",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/analytics",
+        "heading": "Analytics & reports",
+        "active": "Analytics & reports",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/evidence",
+        "heading": "Evidence library",
+        "active": "Evidence library",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/models",
+        "heading": "AI model management",
+        "active": "AI model management",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/users",
+        "heading": "Users & permissions",
+        "active": "Users & permissions",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/audit",
+        "heading": "Activity trail",
+        "active": "Audit logs",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/health",
+        "heading": "System health",
+        "active": "System health",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/settings",
+        "heading": "Settings",
+        "active": "Settings",
+        "width": 768,
+        "available": 768
+      }
+    ]
+  },
+  {
+    "w": 768,
+    "h": 900,
+    "mode": "collapsed",
+    "modules": [
+      {
+        "route": "/",
+        "heading": "Command center",
+        "active": "Command center",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/monitoring",
+        "heading": "Live monitoring",
+        "active": "Live monitoring",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/detections",
+        "heading": "Detection events",
+        "active": "Detection intelligence",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/incidents",
+        "heading": "Incident management",
+        "active": "Incidents",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/alerts",
+        "heading": "Alert centre",
+        "active": "Alerts",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/cameras",
+        "heading": "Camera management",
+        "active": "Cameras",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/facilities",
+        "heading": "Factories & zones",
+        "active": "Factories & zones",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/analytics",
+        "heading": "Analytics & reports",
+        "active": "Analytics & reports",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/evidence",
+        "heading": "Evidence library",
+        "active": "Evidence library",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/models",
+        "heading": "AI model management",
+        "active": "AI model management",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/users",
+        "heading": "Users & permissions",
+        "active": "Users & permissions",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/audit",
+        "heading": "Activity trail",
+        "active": "Audit logs",
+        "width": 768,
+        "available": 768
+      },
+      {
+        "route": "/health",
+        "heading": "System health",
+        "active": "System health",
+        "width": 753,
+        "available": 753
+      },
+      {
+        "route": "/settings",
+        "heading": "Settings",
+        "active": "Settings",
+        "width": 768,
+        "available": 768
+      }
+    ]
+  },
+  {
+    "w": 390,
+    "h": 844,
+    "mode": "mobile",
+    "modules": [
+      {
+        "route": "/",
+        "heading": "Command center",
+        "active": "Command center",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/monitoring",
+        "heading": "Live monitoring",
+        "active": "Live monitoring",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/detections",
+        "heading": "Detection events",
+        "active": "Detection intelligence",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/incidents",
+        "heading": "Incident management",
+        "active": "Incidents",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/alerts",
+        "heading": "Alert centre",
+        "active": "Alerts",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/cameras",
+        "heading": "Camera management",
+        "active": "Cameras",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/facilities",
+        "heading": "Factories & zones",
+        "active": "Factories & zones",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/analytics",
+        "heading": "Analytics & reports",
+        "active": "Analytics & reports",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/evidence",
+        "heading": "Evidence library",
+        "active": "Evidence library",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/models",
+        "heading": "AI model management",
+        "active": "AI model management",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/users",
+        "heading": "Users & permissions",
+        "active": "Users & permissions",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/audit",
+        "heading": "Activity trail",
+        "active": "Audit logs",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/health",
+        "heading": "System health",
+        "active": "System health",
+        "width": 390,
+        "available": 390
+      },
+      {
+        "route": "/settings",
+        "heading": "Settings",
+        "active": "Settings",
+        "width": 390,
+        "available": 390
+      }
+    ]
+  }
+]

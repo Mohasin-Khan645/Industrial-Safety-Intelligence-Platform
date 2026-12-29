@@ -1,0 +1,38 @@
+# ORAF-YOLO safety intelligence frontend
+
+A React, TypeScript and Vite frontend scaffold for the ORAF-YOLO industrial safety platform. The workspace uses deterministic demonstration records and keeps camera, inference, database, realtime and object-storage integrations visibly disconnected.
+
+## Run locally
+
+```powershell
+npm install
+npm run dev
+```
+
+Copy `.env.example` to `.env.local` to configure the future API base URL. The default demo mode does not send requests to an API.
+
+## Checks
+
+```powershell
+npm run typecheck
+npm run lint
+npm run test:routes
+npm run test:interactions
+npm run build
+```
+
+`test:routes` renders every application and authentication route through the Vite module loader, checks the expected page title, and checks a restricted role route.
+
+`test:interactions` exercises primary form, persistence, navigation, role-aware, and cross-module workflows in a DOM test environment.
+
+## Demo behavior
+
+- The current role can be changed from the profile menu to preview navigation permissions. Backend authorization is still required for production access control.
+- Dashboard and analytics totals are computed from shared incident, detection, camera, and facility records. The Today, 7 day, and 30 day views use fixed demonstration age buckets, not wall clock event data.
+- Camera tiles are labelled interface previews. Enabling a camera changes its local configuration state, not its reported connection state. Connection tests do not send probes; stream credentials are not collected or displayed.
+- Detection categories and model evaluation values are demonstration placeholders, not validated ORAF-YOLO experiment results. Sample camera frames and event boxes are labelled simulated.
+- Evidence metadata is persisted locally with filename, type, size, and incident/camera links. File bytes are not uploaded or persisted, and downloads/previews need storage integration.
+- CSV exports download local demonstration records. Model registry/configuration and workspace preferences are stored in this browser. PDF delivery, notification delivery, authentication, inference, camera streaming, and service health probes require connected services.
+- Incident, alert, camera, user, facility, zone, and evidence changes share browser-persisted records and add local audit entries. These records are not authoritative audit or operational data.
+
+The centralized API client is in `src/services/api.ts`; deterministic fixtures and mock service functions are in `src/services/mock.ts` and `src/data.ts`.

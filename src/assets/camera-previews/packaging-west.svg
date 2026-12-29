@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" role="img" aria-label="Illustrated industrial scene: Packaging hall ? west transfer line">
+<defs><linearGradient id="wall" x2="0" y2="1"><stop stop-color="#505d62"/><stop offset="1" stop-color="#303735"/></linearGradient><linearGradient id="floor" x2="0" y2="1"><stop stop-color="#292f31"/><stop offset="1" stop-color="#171c1b"/></linearGradient><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#77888a"/><stop offset="1" stop-color="#465355"/></linearGradient><filter id="soft"><feGaussianBlur stdDeviation="14"/></filter></defs>
+<rect width="960" height="540" fill="#202725"/><path d="M0 0h960v338L0 390z" fill="url(#wall)"/><path d="M0 380 960 323v217H0z" fill="url(#floor)"/>
+<g opacity=".52" stroke="#b4b5a8" stroke-width="9"><path d="M0 79 960 38M0 142 960 101M112 0l-18 362M403 0l-8 344M731 0l16 328M909 0l24 325"/></g>
+<g fill="url(#glass)" stroke="#9da49a" stroke-width="5" opacity=".62"><path d="M42 112h126v106H42zM211 104h130v112H211zM374 98h112v107H374z"/></g>
+<path d="M0 376 960 322" stroke="#a3a79d" stroke-width="7" opacity=".35"/><path d="M0 450 960 390M0 506 960 451" stroke="#707a70" stroke-width="3" opacity=".45"/>
+<ellipse cx="526" cy="314" rx="252" ry="28" fill="#d2b56d" opacity=".11" filter="url(#soft)"/>
+<g><path d="M130 409h701" stroke="#8c938b" stroke-width="19"/><path d="M171 373h608v42H171z" fill="#48534f"/><g fill="#ba9b68"><rect x="211" y="308" width="65" height="61"/><rect x="301" y="308" width="65" height="61"/><rect x="391" y="308" width="65" height="61"/><rect x="481" y="308" width="65" height="61"/><rect x="571" y="308" width="65" height="61"/></g><path d="M195 277v-55h436v55m-400 0v31m108-31v31m108-31v31m108-31v31" fill="none" stroke="#a2aba4" stroke-width="10"/><path d="M683 215h94v161h-94z" fill="#37413f" stroke="#8b958d" stroke-width="8"/><circle cx="730" cy="263" r="22" fill="#c3974e"/><path d="M705 322h52" stroke="#d1d4c8" stroke-width="9"/></g>
+<g opacity=".7"><path d="M72 74h220M713 61h182" stroke="#e2c98a" stroke-width="8"/><path d="M104 75v35m184-35v31m456-45v42m182-42v37" stroke="#929b91" stroke-width="7"/><circle cx="194" cy="74" r="9" fill="#e6bb65"/><circle cx="802" cy="61" r="9" fill="#8eab97"/></g>
+<rect x="0" y="0" width="960" height="540" fill="none" stroke="#131918" stroke-width="22" opacity=".48"/>
+</svg>
