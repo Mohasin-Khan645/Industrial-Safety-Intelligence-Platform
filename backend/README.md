@@ -1,0 +1,201 @@
+# ORAF-YOLO backend · B2
+
+This FastAPI service exposes application metadata, process health and PostgreSQL readiness. It establishes configuration, logging, request correlation, error handling and version routing for future APIs. The React application continues to use local demonstration data.
+
+## Run locally
+
+Use Python 3.13 with pip and venv. Docker is optional for application startup and unit tests. Start in the repository root and run the following in PowerShell.
+
+```powershell
+cd backend
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m app.main
+```
+
+On macOS or Linux, create the environment with `python3.13 -m venv .venv` and use `.venv/bin/python` for the remaining commands. The `test` extra installs HTTPX, pytest and pytest-cov. Runtime and test dependency versions live in [pyproject.toml](pyproject.toml).
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) or check [readiness](http://127.0.0.1:8000/health/ready). Use Ctrl+C to shut down. For local auto-reload, use `.\.venv\Scripts\python.exe -m uvicorn app.main:create_app --factory --reload --no-access-log`. When launching the Uvicorn CLI directly, supply its own `--host`, `--port` and `--log-level` options to change server defaults.
+
+## Local PostgreSQL
+
+Use Docker Desktop with Linux containers and Docker Compose v2, or an independently managed PostgreSQL server. The Compose service uses PostgreSQL 17 Bookworm, a project-scoped named volume and a port published only on `127.0.0.1`. Production does not require Compose.
+
+From `backend/`, run this block in PowerShell. It creates a local, Git-ignored password file only on first use. Reuse the same file with the persistent volume. This example uses a generated hexadecimal password so it needs no URL encoding.
+
+```powershell
+if (-not (Test-Path -LiteralPath .env.postgres)) {
+    "POSTGRES_PASSWORD=$([guid]::NewGuid().ToString('N'))" | Set-Content .env.postgres -Encoding ascii
+}
+$localDb = ConvertFrom-StringData (Get-Content -Raw .env.postgres)
+$env:POSTGRES_PASSWORD = $localDb.POSTGRES_PASSWORD
+$env:POSTGRES_USER = 'oraf'
+$env:POSTGRES_DB = 'oraf_dev'
+$env:POSTGRES_PORT = '5432'
+$env:ORAF_DATABASE_URL = "postgresql+asyncpg://oraf:$($env:POSTGRES_PASSWORD)@127.0.0.1:5432/oraf_dev"
+
+docker compose up -d --wait postgres
+docker compose ps
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m app.main
+```
+
+The connection variables last for this PowerShell session. Repeat the block in a new terminal. To configure the API separately, copy `.env.example` to `.env` and set `ORAF_DATABASE_URL` there. Keep the Compose password in its separate file. If you change `POSTGRES_USER`, `POSTGRES_DB` or `POSTGRES_PORT`, update the URL too. Percent-encode special characters in user names and passwords.
+
+Use Ctrl+C to stop Uvicorn. Manage PostgreSQL independently from the same configured shell.
+
+```powershell
+docker compose logs --tail 40 postgres
+docker compose exec postgres pg_isready -h 127.0.0.1 -U oraf -d oraf_dev
+docker compose stop postgres
+docker compose start postgres
+docker compose down
+```
+
+`down` retains the data volume. Avoid removing volumes containing data you want to keep. The local bootstrap role owns the development cluster. For deployment, supply credentials through your environment and restrict runtime and migration permissions separately.
+
+## Configuration
+
+Development runs without an env file. For local overrides, copy [.env.example](.env.example) to `backend/.env` if you do not already have one. Restart after changes. Process environment variables take priority over the file. Keep browser-facing `VITE_*` variables in the frontend configuration and keep credentials out of both examples.
+
+| Variable | Development default | Meaning |
+| --- | --- | --- |
+| `ORAF_APP_NAME` | `ORAF-YOLO` | Public service name |
+| `ORAF_APP_VERSION` | Package version | Public service version, independent of the URL version |
+| `ORAF_ENVIRONMENT` | `development` | `development`, `testing` or `production` |
+| `ORAF_DEBUG` | `false` | Emit response status at `DEBUG` level without enabling browser tracebacks |
+| `ORAF_API_PREFIX` | `/api` | Absolute base path without a trailing slash. The router adds `/v1` |
+| `ORAF_CORS_ORIGINS` | `["http://localhost:5173","http://127.0.0.1:5173"]` | JSON list of exact HTTP(S) origins, including any non-default port |
+| `ORAF_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` |
+| `ORAF_HOST` | `127.0.0.1` | Bind IP address or `localhost` |
+| `ORAF_PORT` | `8000` | TCP port from 1 to 65535 |
+| `ORAF_DATABASE_URL` | Unset | Async PostgreSQL URL, optionally with a single `ssl` mode such as `?ssl=verify-full` |
+| `ORAF_DB_POOL_SIZE` | 5 | Persistent pool capacity per worker, minimum 1 |
+| `ORAF_DB_MAX_OVERFLOW` | 10 | Extra connections per worker, minimum 0 |
+| `ORAF_DB_POOL_TIMEOUT` | 10 | Positive pool checkout timeout in seconds |
+| `ORAF_DB_POOL_RECYCLE` | 1800 | Maximum connection age on checkout in seconds |
+| `ORAF_DB_CHECK_TIMEOUT` | 3 | Time budget in seconds for a readiness check |
+| `ORAF_DB_ECHO` | `false` | Development only. SQL parameters stay hidden. Avoid putting sensitive values into SQL literals |
+
+Database settings also accept names without `ORAF_`, such as `DATABASE_URL` and `DB_POOL_SIZE`. Prefer the prefixed names and avoid setting both forms.
+
+For production, explicitly set `ORAF_ENVIRONMENT=production` and `ORAF_CORS_ORIGINS`. Use `[]` to deny all cross-origin browser access. Production rejects debug mode. Credentialed GET requests are allowed from listed origins. Wildcards, URL paths, credentials, queries and fragments are rejected. CORS controls browser access and supplies no authentication.
+
+The existing frontend client appends paths to `VITE_API_BASE_URL`. With its example base `http://localhost:8000/api`, the metadata path is `/v1/`. Health probes use the server root. The frontend has no Vite API proxy and requires no backend to run its demo.
+
+## Endpoints
+
+| GET path | HTTP status | Response |
+| --- | --- | --- |
+| `/health/live` | 200 | `{"status":"alive"}` when the HTTP process responds |
+| `/health/ready` | 200 or 503 | `ready` after startup and a successful PostgreSQL probe, otherwise `not_ready` |
+| `/api/v1/` | 200 | Public `name` and `version` |
+| `/docs`, `/openapi.json` | 200 in development, 404 otherwise | Swagger UI and the OpenAPI schema |
+
+Readiness runs `SELECT 1` through the application's SQLAlchemy pool. The application can start during an outage and recover on the next successful probe. A healthy response looks like this.
+
+```json
+{
+  "status": "ready",
+  "application": "ready",
+  "dependencies": {
+    "postgresql": "healthy",
+    "yolo": "not_configured"
+  }
+}
+```
+
+Outside the application lifespan, `application` is `not_ready` and PostgreSQL is `not_checked`. After startup a missing URL returns `not_configured`, and a failed or timed-out check returns `unavailable`. All three cases return HTTP 503. Liveness never accesses PostgreSQL. YOLO remains unconfigured and is outside the readiness criteria.
+
+## Sessions and transactions
+
+The application lifespan owns one `Database` per configured application. SQLAlchemy creates connections on demand, validates pooled connections on checkout and disposes the engine at shutdown. A worker can use up to `DB_POOL_SIZE + DB_MAX_OVERFLOW` connections. Budget for all workers and for migrations.
+
+Future request handlers can type a parameter as `session: SessionDep` from `app.db.session`. FastAPI supplies a new `AsyncSession` per request. Use `async with session.begin():` for a unit of work or explicitly commit changes. Unfinished transactions roll back on exit, including exceptions, and the dependency closes the session. Never share a session across concurrent tasks. A request requiring a session receives 503 when the database is unconfigured.
+
+## Migrations
+
+Alembic reads the same validated settings as the application and uses an independent asynchronous connection without pooling. Startup never applies migrations. The baseline revision `0001` creates only Alembic's version bookkeeping. Execute these commands from `backend/` with the intended database selected.
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic history
+.\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m alembic current
+.\.venv\Scripts\python.exe -m alembic check
+```
+
+For future schema changes, derive mapped classes from `app.db.base.Base`. Import their modules in `migrations/env.py` so `Base.metadata` includes them. Give check constraints a short explicit name. Shared metadata supplies the table prefix and names indexes, primary keys, unique constraints and foreign keys.
+
+Generate a candidate only after editing the models.
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic revision --autogenerate -m "describe the schema change"
+.\.venv\Scripts\python.exe -m alembic upgrade head --sql
+```
+
+Review the generated file in `migrations/versions/`, especially renames, drops, defaults, data backfills and downgrade behavior. Test the upgrade on a disposable database, review the SQL and verify `current` and `check` before deployment. Apply reviewed revisions using an explicit `upgrade head` operation.
+
+## Request handling
+
+- `app/main.py` provides `create_app(settings)` for isolated application instances and a settings-aware Uvicorn entry point. Lifespan startup and shutdown manage readiness and logging.
+- `app/api/v1/router.py` mounts the health router at the server root. Register future business routers on `v1` so they inherit the configured prefix and version. Response models live in `app/schemas/`.
+- `app/core/config.py` validates settings. `app/core/logging.py` emits UTC application logs with level and request ID. The built-in entry point disables raw Uvicorn access logs to avoid recording sensitive query parameters.
+- `app/middleware/request_context.py` accepts one `X-Request-ID` of 1–64 ASCII characters starting with a letter or digit. Subsequent characters may also include `.` `_` `:` and `-`. Missing, duplicate or malformed IDs are replaced by a UUIDv4. The effective ID is available on `request.state.request_id`, in application logs and in the response header. Use opaque identifiers with no sensitive data.
+- `app/core/exceptions.py` returns JSON errors for HTTP failures, invalid requests (422), rejected preflights (400) and unexpected errors (500). Validation details identify the source and error type. Unexpected errors log the exception class without request bodies, exception messages or tracebacks. A failure after headers have been sent cannot replace an in-flight response.
+
+A request to an unknown path with `X-Request-ID: check-42` returns HTTP 404 with this body.
+
+```json
+{"code":"http_error","message":"Not Found","request_id":"check-42","details":[]}
+```
+
+## Tests and code quality
+
+Run from `backend/` with the `test` extra installed. Unit tests use isolated settings and HTTPX against the ASGI application in memory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m compileall -q app migrations tests
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m pytest -q -m "not integration"
+```
+
+The PostgreSQL suite needs a running Docker engine with permission to use the Docker CLI. It starts its own temporary PostgreSQL 17 container with a generated password, a loopback-only ephemeral port and in-memory storage. It uses no developer database URL or Compose volume. The fixture stops and auto-removes its container after the run.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q -m integration --postgres
+.\.venv\Scripts\python.exe -m pytest --postgres --cov=app --cov-report=term-missing
+```
+
+Without `--postgres`, selected integration tests are reported as skipped. With the option enabled a Docker startup failure fails the run. Coverage includes branches.
+
+## Backend container
+
+Use a BuildKit-capable engine and run from `backend/`. After the local PostgreSQL block has started the database, use the Compose network and service hostname inside Docker. Stop any local Uvicorn instance using port 8000 first.
+
+```powershell
+docker build -t oraf-yolo-backend:b2 .
+$containerUrl = "postgresql+asyncpg://oraf:$($env:POSTGRES_PASSWORD)@postgres:5432/oraf_dev"
+$hostUrl = $env:ORAF_DATABASE_URL
+try {
+    $env:ORAF_DATABASE_URL = $containerUrl
+    docker run --rm --read-only --network oraf-yolo-dev_default -e ORAF_DATABASE_URL oraf-yolo-backend:b2 python -m alembic upgrade head
+    if ($LASTEXITCODE -ne 0) { throw "Migration failed" }
+    docker run --rm --read-only --network oraf-yolo-dev_default -e ORAF_DATABASE_URL -p 127.0.0.1:8000:8000 oraf-yolo-backend:b2
+} finally {
+    $env:ORAF_DATABASE_URL = $hostUrl
+}
+```
+
+The image uses Python 3.13 slim, UID/GID 10001, runtime dependencies, application and migration sources, and a liveness health check. It defaults to production with no cross-origin access. It listens on `0.0.0.0` inside the container and the example publishes only to host loopback. A production deployment can supply an external database URL and run the same migration command as a separate job.
+
+## Troubleshooting
+
+- **503 with `not_configured`**. Set `ORAF_DATABASE_URL` in the server process or `backend/.env`, then restart the API.
+- **503 with `unavailable`**. Check `docker compose ps`, `pg_isready` and the port mapping. Use `127.0.0.1` from the host or `postgres` from the Compose network. Check credentials, TLS and pool saturation without printing the URL.
+- **Password changes**. PostgreSQL initializes credentials only on first use of an empty volume. Restore the matching password or perform an authorized role password change. Changing the local password file alone cannot change an existing role.
+- **Port conflict**. Change `POSTGRES_PORT` and the host URL together. The internal PostgreSQL port stays 5432.
+- **Revision mismatch**. Run `alembic history` and `alembic current` against the intended database, then apply the reviewed migration. Readiness checks connectivity only.

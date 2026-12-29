@@ -1,0 +1,126 @@
+"""Validate settings once per application, independently of the working directory."""
+
+import re
+from pathlib import Path
+from typing import Literal, Self
+
+from pydantic import (
+    AliasChoices,
+    AnyHttpUrl,
+    Field,
+    IPvAnyAddress,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
+from sqlalchemy.exc import ArgumentError
+
+from app import __version__
+
+
+def database_variable(name: str) -> AliasChoices:
+    """Prefer project-prefixed variables while accepting conventional deployment names."""
+    return AliasChoices(f"ORAF_{name}", name)
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="ORAF_",
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+        extra="forbid",
+        str_strip_whitespace=True,
+        hide_input_in_errors=True,
+        validate_by_name=True,
+    )
+
+    app_name: str = Field(default="ORAF-YOLO", min_length=1, max_length=100)
+    app_version: str = Field(default=__version__, min_length=1, max_length=64)
+    environment: Literal["development", "testing", "production"] = "development"
+    debug: bool = False
+    api_prefix: str = Field(default="/api", pattern=r"^(/[a-zA-Z0-9_-]+)+$")
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    host: IPvAnyAddress | Literal["localhost"] = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
+
+    database_url: SecretStr | None = Field(
+        default=None, validation_alias=database_variable("DATABASE_URL"), repr=False, exclude=True
+    )
+    db_pool_size: int = Field(default=5, ge=1, validation_alias=database_variable("DB_POOL_SIZE"))
+    db_max_overflow: int = Field(
+        default=10, ge=0, validation_alias=database_variable("DB_MAX_OVERFLOW")
+    )
+    db_pool_timeout: float = Field(
+        default=10, gt=0, allow_inf_nan=False, validation_alias=database_variable("DB_POOL_TIMEOUT")
+    )
+    db_pool_recycle: int = Field(
+        default=1800, ge=1, validation_alias=database_variable("DB_POOL_RECYCLE")
+    )
+    db_echo: bool = Field(default=False, validation_alias=database_variable("DB_ECHO"))
+    db_check_timeout: float = Field(
+        default=3, gt=0, allow_inf_nan=False, validation_alias=database_variable("DB_CHECK_TIMEOUT")
+    )
+
+    @field_validator("database_url")
+    @classmethod
+    def validate_database_url(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
+        raw = value.get_secret_value()
+        try:
+            url = make_url(raw)
+        except (ArgumentError, ValueError):
+            raise ValueError("Invalid PostgreSQL connection URL") from None
+        if (
+            url.drivername != "postgresql+asyncpg"
+            or not url.username
+            or not url.host
+            or not url.database
+            or "/" in url.database
+            or (url.port is not None and not 1 <= url.port <= 65535)
+            or re.search(r"[\s#]", raw)
+            or "@" in url.host
+        ):
+            raise ValueError("Expected postgresql+asyncpg://user:password@host:port/database")
+        if set(url.query) - {"ssl"} or url.query.get("ssl", "prefer") not in (
+            "disable",
+            "allow",
+            "prefer",
+            "require",
+            "verify-ca",
+            "verify-full",
+        ):
+            raise ValueError("Only a single PostgreSQL ssl mode is supported in the URL")
+        return value
+
+    def require_database_url(self) -> URL:
+        if self.database_url is None:
+            raise ValueError("Set ORAF_DATABASE_URL to use PostgreSQL")
+        return make_url(self.database_url.get_secret_value())
+
+    @field_validator("cors_origins")
+    @classmethod
+    def validate_origins(cls, origins: list[str]) -> list[str]:
+        validated: list[str] = []
+        for value in origins:
+            # Reject paths and credentials before URL normalization can discard them.
+            if not re.fullmatch(r"https?://[^/?#@\\\s*%]+/?", value):
+                raise ValueError("Expected a concrete HTTP(S) origin without credentials or path")
+            validated.append(str(AnyHttpUrl(value)).removesuffix("/"))
+        return validated
+
+    @model_validator(mode="after")
+    def validate_production(self) -> Self:
+        if self.db_echo and self.environment != "development":
+            raise ValueError("SQL echo is restricted to development")
+        if self.environment == "production":
+            if self.debug:
+                raise ValueError("Debug mode is unavailable in production")
+            if "cors_origins" not in self.model_fields_set:
+                raise ValueError(
+                    "Set ORAF_CORS_ORIGINS explicitly in production (use [] to deny all)"
+                )
+        return self

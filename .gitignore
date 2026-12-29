@@ -2,3 +2,19 @@ node_modules/
 dist/
 .env.local
 *.tsbuildinfo
+
+# Local backend settings and Python build/test outputs
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+backend/build/

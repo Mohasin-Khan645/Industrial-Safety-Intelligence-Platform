@@ -36,3 +36,16 @@ npm run build
 - Incident, alert, camera, user, facility, zone, and evidence changes share browser-persisted records and add local audit entries. These records are not authoritative audit or operational data.
 
 The centralized API client is in `src/services/api.ts`; deterministic fixtures and mock service functions are in `src/services/mock.ts` and `src/data.ts`.
+
+## Backend development
+
+The [FastAPI backend](backend/README.md) runs separately with Python 3.13. The frontend continues to use its demonstration records.
+
+```powershell
+cd backend
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[test]"
+.\.venv\Scripts\python.exe -m app.main
+```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) in development. The service exposes `/api/v1/` for metadata and `/health/live` for liveness. Follow the [PostgreSQL and Alembic setup](backend/README.md#local-postgresql) to enable database readiness at `/health/ready`. Without PostgreSQL, readiness returns HTTP 503.

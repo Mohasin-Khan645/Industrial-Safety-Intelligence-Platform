@@ -1,0 +1,21 @@
+from fastapi import APIRouter, Request
+
+from app.api.v1.endpoints import health
+from app.schemas.health import ServiceInfo
+
+
+def api_router(prefix: str) -> APIRouter:
+    router = APIRouter()
+    # Infrastructure probes have stable paths, independent of the business API.
+    router.include_router(health.router)
+    router.include_router(v1, prefix=prefix)
+    return router
+
+
+v1 = APIRouter(prefix="/v1")
+
+
+@v1.get("/", tags=["service"])
+async def service_info(request: Request) -> ServiceInfo:
+    """Identify the running API without exposing private configuration."""
+    return ServiceInfo(name=request.app.title, version=request.app.version)
