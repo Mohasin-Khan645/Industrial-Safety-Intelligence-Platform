@@ -7,10 +7,10 @@ from alembic.util import CommandError
 from sqlalchemy import Connection, pool
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import app.models  # noqa: F401 - register mapped tables for Alembic
 from app.core.config import Settings
 from app.db.base import Base
 
-# Import future mapped modules here so autogenerate sees their tables.
 target_metadata = Base.metadata
 
 

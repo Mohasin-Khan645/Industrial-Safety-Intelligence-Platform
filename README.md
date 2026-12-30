@@ -39,7 +39,7 @@ The centralized API client is in `src/services/api.ts`; deterministic fixtures a
 
 ## Backend development
 
-The [FastAPI backend](backend/README.md) runs separately with Python 3.13. The frontend continues to use its demonstration records.
+The FastAPI backend runs separately with Python 3.13 and PostgreSQL. Set `VITE_DEMO_MODE=false` to use real accounts. The default demo has local role previews. See the [database setup](backend/README.md#local-postgresql) and [connected frontend and first-admin instructions](backend/README.md#accounts-and-authorization).
 
 ```powershell
 cd backend
@@ -49,3 +49,6 @@ py -3.13 -m venv .venv
 ```
 
 Open [Swagger UI](http://127.0.0.1:8000/docs) in development. The service exposes `/api/v1/` for metadata and `/health/live` for liveness. Follow the [PostgreSQL and Alembic setup](backend/README.md#local-postgresql) to enable database readiness at `/health/ready`. Without PostgreSQL, readiness returns HTTP 503.
+# Factory and zone management
+
+The B4 backend adds factory, building, floor and zone records plus factory-user memberships. Factory scope is enforced on every resource endpoint: `super_admin` is global, while all other users require active membership in each factory they access. The permission matrix, API routes, migration command and connected versus demo frontend behavior are documented in [backend/README.md](backend/README.md#factory-hierarchy-b4).

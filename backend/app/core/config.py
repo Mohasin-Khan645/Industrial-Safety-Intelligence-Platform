@@ -64,6 +64,27 @@ class Settings(BaseSettings):
         default=3, gt=0, allow_inf_nan=False, validation_alias=database_variable("DB_CHECK_TIMEOUT")
     )
 
+    jwt_signing_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    jwt_algorithm: Literal["HS256"] = "HS256"
+    token_issuer: str = Field(default="oraf-api", min_length=1)
+    token_audience: str = Field(default="oraf-workspace", min_length=1)
+    access_minutes: int = Field(default=10, ge=1, le=30)
+    refresh_days: int = Field(default=7, ge=1, le=30)
+    argon_memory_kib: int = Field(default=65536, ge=19456, le=262144)
+    argon_iterations: int = Field(default=3, ge=2, le=10)
+    argon_parallelism: int = Field(default=1, ge=1, le=4)
+    login_failure_limit: int = Field(default=5, ge=2, le=20)
+    lockout_minutes: int = Field(default=15, ge=1, le=1440)
+
+    @field_validator("jwt_signing_key")
+    @classmethod
+    def validate_signing_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None:
+            key = value.get_secret_value()
+            if len(key.encode()) < 32 or len(set(key)) < 10:
+                raise ValueError("Use a randomly generated JWT signing key of at least 32 bytes")
+        return value
+
     @field_validator("database_url")
     @classmethod
     def validate_database_url(cls, value: SecretStr | None) -> SecretStr | None:
@@ -117,6 +138,10 @@ class Settings(BaseSettings):
         if self.db_echo and self.environment != "development":
             raise ValueError("SQL echo is restricted to development")
         if self.environment == "production":
+            if any(not origin.startswith("https://") for origin in self.cors_origins):
+                raise ValueError("Use HTTPS browser origins in production")
+            if self.jwt_signing_key is None:
+                raise ValueError("Set ORAF_JWT_SIGNING_KEY for production")
             if self.debug:
                 raise ValueError("Debug mode is unavailable in production")
             if "cors_origins" not in self.model_fields_set:

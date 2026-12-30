@@ -1,3 +1,4 @@
+import secrets
 from unittest.mock import AsyncMock
 
 import pytest
@@ -107,7 +108,14 @@ async def test_configured_prefix_preserves_probe_paths() -> None:
 
 @pytest.mark.parametrize("environment", ["development", "testing", "production"])
 async def test_documentation_access(environment: str) -> None:
-    app = create_app(Settings(_env_file=None, environment=environment, cors_origins=[]))
+    app = create_app(
+        Settings(
+            _env_file=None,
+            environment=environment,
+            cors_origins=[],
+            jwt_signing_key=secrets.token_urlsafe(48),
+        )
+    )
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         expected = 200 if environment == "development" else 404
         assert (await client.get("/docs")).status_code == expected
@@ -115,4 +123,6 @@ async def test_documentation_access(environment: str) -> None:
         schema = await client.get("/openapi.json")
         assert schema.status_code == expected
         if expected == 200:
-            assert set(schema.json()["paths"]) == {"/api/v1/", "/health/live", "/health/ready"}
+            paths = set(schema.json()["paths"])
+            assert {"/api/v1/", "/health/live", "/health/ready", "/api/v1/auth/login"} <= paths
+            assert all(path.startswith(("/api/v1/", "/health/")) for path in paths)

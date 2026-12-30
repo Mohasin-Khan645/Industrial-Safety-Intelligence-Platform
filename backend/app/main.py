@@ -9,6 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from starlette.exceptions import HTTPException
 
 from app.api.v1.router import api_router
+from app.auth.passwords import Passwords
+from app.auth.tokens import Tokens
 from app.core.config import Settings
 from app.core.exceptions import (
     ApiCORSMiddleware,
@@ -29,6 +31,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         with configure_logging(config.log_level):
             database = Database(config) if config.database_url is not None else None
             application.state.database = database
+            application.state.passwords = Passwords(config)
+            application.state.tokens = Tokens(config)
             logger.info("startup environment=%s", config.environment)
             application.state.ready = True
             try:
@@ -51,6 +55,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.ready = False
     application.state.database = None
+    application.state.config = config
     application.include_router(api_router(config.api_prefix))
     application.add_exception_handler(HTTPException, http_error)
     application.add_exception_handler(RequestValidationError, validation_error)
@@ -61,8 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ApiCORSMiddleware,
         allow_origins=config.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET"],
-        allow_headers=["Content-Type", "X-Request-ID"],
+        allow_methods=["GET", "POST", "PATCH"],
+        allow_headers=["Content-Type", "X-Request-ID", "X-ORAF-CSRF", "Authorization"],
         expose_headers=["X-Request-ID"],
     )
     application.add_middleware(RequestContextMiddleware, debug=config.debug)

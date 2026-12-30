@@ -13,6 +13,8 @@ import { categories, factories, pageMetadata } from './services/mock'
 import { calculateSeveritySummary, filterIncidentsByScope, severityConfig, type Alert, type Camera, type Detection, type Incident, type IncidentScope, type ModelVersion, type Severity, type TableItem, type UserRecord, type ZoneRecord } from './data'
 import { Badge, Button, DataTable, DetectionOverlay, Dialog, Drawer, EmptyState, Metric, PageHeading, Panel, SelectField, TextField, type NormalizedDetectionOverlayData } from './components'
 import { cameraPreviewAssets } from './services/cameraPreviews'
+import { appConfig } from './config/env'
+import { ConnectedFacilitiesPage } from './ConnectedFacilitiesPage'
 
 type Notify = (message: string) => void
 type PageProps = {
@@ -478,7 +480,13 @@ function HealthPage({ notify }: { notify: Notify }) {
   return <><PageHeading eyebrow="PLATFORM STATUS" title="System health" description="Integration status is reported honestly until services are connected." actions={<Button icon={RefreshCw} onClick={() => { setChecked('Just now'); notify('Local integration status refreshed. No connected services were probed.') }}>Refresh status</Button>}><div className="demo-note"><span className="status-dot amber" />Status describes integration availability, not underlying production health</div></PageHeading><div className="health-header"><div><span className="status-dot amber" /><b>Integrations not configured</b><small>Last check {checked}</small></div><Badge tone="warning">Setup required</Badge></div><div className="service-grid">{services.map(({ name, note, status, icon: Icon }) => <Panel key={name}><div className="service-card"><div className="service-icon"><Icon size={17} /></div><div><b>{name}</b><span>{note}</span><Badge tone="neutral" dot>{status}</Badge></div><span className="service-pending">—</span></div></Panel>)}</div><Panel title="Runtime metrics" subtitle="Unavailable until a trusted backend metrics endpoint is configured"><div className="runtime-grid">{[['CPU utilization', '—'], ['Memory utilization', '—'], ['GPU utilization', '—'], ['Inference latency', '—'], ['Processing FPS', '—'], ['Queue length', '—'], ['Camera uptime', '—']].map(([label, value]) => <div key={label}><small>{label}</small><b>{value}</b><span>Awaiting integration</span></div>)}</div></Panel></>
 }
 
-function FacilitiesPage({ notify, factoryNames, setFactoryNames, zoneRecords, setZoneRecords, cameras, setCameras, setAlerts, setDetections, setIncidents, setUsers, recordAudit, factory, setFactory }: Pick<PageProps, 'notify' | 'factoryNames' | 'setFactoryNames' | 'zoneRecords' | 'setZoneRecords' | 'cameras' | 'setCameras' | 'alerts' | 'setAlerts' | 'detections' | 'setDetections' | 'setIncidents' | 'setUsers' | 'recordAudit' | 'factory' | 'setFactory'>) {
+type FacilitiesProps = Pick<PageProps, 'notify' | 'factoryNames' | 'setFactoryNames' | 'zoneRecords' | 'setZoneRecords' | 'cameras' | 'setCameras' | 'alerts' | 'setAlerts' | 'detections' | 'setDetections' | 'setIncidents' | 'setUsers' | 'recordAudit' | 'factory' | 'setFactory'>
+
+function FacilitiesPage(props: FacilitiesProps) {
+  return appConfig.isDemo ? <DemoFacilitiesPage {...props} /> : <ConnectedFacilitiesPage notify={props.notify} setFactoryNames={props.setFactoryNames} setWorkspaceFactory={props.setFactory} setZoneRecords={props.setZoneRecords} />
+}
+
+function DemoFacilitiesPage({ notify, factoryNames, setFactoryNames, zoneRecords, setZoneRecords, cameras, setCameras, setAlerts, setDetections, setIncidents, setUsers, recordAudit, factory, setFactory }: FacilitiesProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const [zoneOpen, setZoneOpen] = useState(false)
   const [factoryOpen, setFactoryOpen] = useState(false)

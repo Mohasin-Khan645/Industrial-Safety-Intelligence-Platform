@@ -1,4 +1,5 @@
 import os
+import secrets
 from pathlib import Path
 from unittest.mock import patch
 
@@ -70,7 +71,12 @@ def test_cors_requires_concrete_origins(origin: str) -> None:
 
 
 def test_production_denies_cross_origin_access_with_empty_list() -> None:
-    with patch.dict(os.environ, ORAF_ENVIRONMENT="production", ORAF_CORS_ORIGINS="[]"):
+    with patch.dict(
+        os.environ,
+        ORAF_ENVIRONMENT="production",
+        ORAF_CORS_ORIGINS="[]",
+        ORAF_JWT_SIGNING_KEY=secrets.token_urlsafe(48),
+    ):
         assert Settings(_env_file=None).cors_origins == []
 
 

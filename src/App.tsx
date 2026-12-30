@@ -11,6 +11,9 @@ import { auditRows as fixtureAudit, cameras as fixtureCameras, detections as fix
 import type { Alert, Camera as CameraRecord, Detection, Incident, ModelVersion, TableItem, UserRecord, ZoneRecord } from './data'
 import { Badge, Button, IconButton, keepDialogFocus, PageHeading, Panel, TextField } from './components'
 import { PageView } from './pages'
+import { appConfig } from './config/env'
+import { AccountGate, AccountPage, allowedPaths } from './account'
+import { logout, type Account } from './services/auth'
 
 type NavItem = { label: string; path: string; icon: LucideIcon }
 type DemoRole = 'ADMIN' | 'SUPERVISOR' | 'SAFETY_OFFICER' | 'OPERATOR' | 'VIEWER'
@@ -47,12 +50,14 @@ function readStored<T>(key: string, fallback: T): T {
 }
 
 function useStoredState<T>(key: string, initial: T): [T, (value: T | ((current: T) => T)) => void] {
-  const [value, setValue] = useState<T>(() => readStored(key, initial))
-  useEffect(() => { localStorage.setItem(key, JSON.stringify(value)) }, [key, value])
+  const persist = appConfig.isDemo || key === 'oraf.theme'
+  const [value, setValue] = useState<T>(() => persist ? readStored(key, initial) : initial)
+  useEffect(() => { if (persist) localStorage.setItem(key, JSON.stringify(value)) }, [key, value, persist])
   return [value, setValue]
 }
 
 type SidebarProps = {
+  account?: Account
   collapsed: boolean
   setCollapsed: (value: boolean) => void
   mobileOpen: boolean
@@ -66,7 +71,9 @@ type SidebarProps = {
   setFactory: (value: string) => void
 }
 
-function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile, current, navigate, unread, role, factory, factoryNames, setFactory }: SidebarProps) {
+function Sidebar({ account, collapsed, setCollapsed, mobileOpen, closeMobile, current, navigate, unread, role, factory, factoryNames, setFactory }: SidebarProps) {
+  const visible = account ? allowedPaths(account) : rolePaths[role]
+  const name = account?.full_name ?? 'Maya Patel'
   const compact = collapsed && !mobileOpen
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar'
   const visit = (path: string) => {
@@ -101,7 +108,7 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile, current, na
               {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
             </button>}
       </div>
-      <div className="workspace-switch">
+      {account ? <div className="workspace-switch"><ShieldCheck size={16} /><span>Account workspace</span></div> : <div className="workspace-switch">
         <div className="workspace-icon"><Building2 size={16} /></div>
         <span role={compact ? 'tooltip' : undefined}>
           <b>Operations workspace</b>
@@ -112,10 +119,10 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile, current, na
           <option>All facilities</option>
           {factoryNames.map(name => <option key={name}>{name}</option>)}
         </select>
-      </div>
+      </div>}
       <nav id="primary-sidebar-navigation" className="sidebar-nav" aria-label="Workspace modules">
         {groups.map(group => {
-          const items = group.items.filter(item => rolePaths[role].has(item.path))
+          const items = group.items.filter(item => visible.has(item.path))
           if (!items.length) return null
           return <div className="nav-group" key={group.label}>
             <div className="nav-label">{group.label}</div>
@@ -140,10 +147,10 @@ function Sidebar({ collapsed, setCollapsed, mobileOpen, closeMobile, current, na
         })}
       </nav>
       <div className="sidebar-bottom">
-        <div className="sidebar-status"><span className="status-dot amber" /><span>Demo environment</span><span className="side-status-text">LOCAL</span></div>
-        <button type="button" className="profile-mini" aria-label="Maya Patel profile" aria-current={current === '/profile' ? 'page' : undefined} onClick={() => visit('/profile')}>
-          <div className="avatar">MP</div>
-          <span role={compact ? 'tooltip' : undefined}><b>Maya Patel</b><small>{roleNames[role]}</small></span>
+        <div className="sidebar-status"><span className="status-dot amber" /><span>{account ? 'Authenticated' : 'Demo environment'}</span><span className="side-status-text">{account ? 'API' : 'LOCAL'}</span></div>
+        <button type="button" className="profile-mini" aria-label={name + ' profile'} aria-current={current === '/profile' ? 'page' : undefined} onClick={() => visit('/profile')}>
+          <div className="avatar">{account ? name.slice(0, 1) : 'MP'}</div>
+          <span role={compact ? 'tooltip' : undefined}><b>{name}</b><small>{account ? account.roles.join(', ') : roleNames[role]}</small></span>
           <ChevronDown size={14} />
         </button>
       </div>
@@ -222,6 +229,10 @@ function NotFound({ navigate }: { navigate: (path: string) => void }) {
 }
 
 export default function App() {
+  return appConfig.isDemo ? <Workspace /> : <AccountGate>{user => <Workspace key={user.id} account={user} />}</AccountGate>
+}
+
+function Workspace({ account }: { account?: Account }) {
   const location = useLocation()
   const navigateTo = useNavigate()
   const path = location.pathname
@@ -272,19 +283,21 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.theme = theme }, [theme])
   useEffect(() => { localStorage.setItem('oraf.sidebar', collapsed ? 'collapsed' : 'expanded') }, [collapsed])
   const isAuth = ['/login', '/forgot-password', '/reset-password', '/access-denied', '/session-expired'].includes(path)
-  if (isAuth) return <AuthPage key={path} path={path} navigate={navigate} />
+  if (isAuth && !account) return <AuthPage key={path} path={path} navigate={navigate} />
   if (!allPaths.has(path)) return <NotFound navigate={navigate} />
   const unread = alerts.filter(alert => alert.status === 'Unread').length
   return <div className={`app-shell ${collapsed ? 'shell-collapsed' : ''}`}>
-    <Sidebar
+    <Sidebar account={account}
       collapsed={collapsed} setCollapsed={setCollapsed} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)}
-      current={path} navigate={navigate} unread={unread} role={role}
+      current={path} navigate={navigate} unread={account ? 0 : unread} role={role}
       factory={factory} factoryNames={factoryNames} setFactory={setFactory}
     />
     <div className="main-column" inert={mobileOpen}>
-      <Topbar path={path} factory={factory} setFactory={setFactory} factoryNames={factoryNames} theme={theme} setTheme={setTheme} mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(open => !open)} incidents={incidents} cameras={cameras} alerts={alerts} navigate={navigate} role={role} setRole={setRole} />
-      <main className="content"><div className="content-inner">{path === '/profile' ? <ProfilePage notify={notify} /> : !rolePaths[role].has(path) ? <div className="permission-denied"><div className="auth-symbol"><ShieldAlert size={20} /></div><div className="eyebrow">ROLE PERMISSION PREVIEW</div><h1>Access is limited for {roleNames[role]}.</h1><p>This demo role does not include this workspace module. Select another role from the profile menu to preview its navigation. A backend must enforce production permissions.</p><Button variant="primary" onClick={() => navigate('/')}>Return to command center</Button></div> : <PageView key={`${path}${location.search}`} path={path} search={location.search} navigate={navigate} theme={theme} setTheme={setTheme} factory={factory} setFactory={setFactory} factoryNames={factoryNames} setFactoryNames={setFactoryNames} zoneRecords={zoneRecords} setZoneRecords={setZoneRecords} audit={audit} recordAudit={recordAudit} notify={notify} incidents={incidents} setIncidents={setIncidents} alerts={alerts} setAlerts={setAlerts} cameras={cameras} setCameras={setCameras} users={users} setUsers={setUsers} detections={detections} setDetections={setDetections} evidence={evidence} setEvidence={setEvidence} models={models} setModels={setModels} />}</div></main>
-      <footer className="app-footer"><span><span className="footer-mark">O</span> ORAF-YOLO <span className="footer-divider">/</span> Industrial safety intelligence</span><span><i className="status-dot amber" />Demonstration workspace</span><span>Frontend integration scaffold</span></footer>
+      {account ? <header className="topbar"><IconButton className="mobile-menu" icon={Menu} label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} />
+        <b>{account.full_name}</b><div className="topbar-actions"><Button onClick={() => navigate('/profile')}>My profile</Button>
+        <Button onClick={() => void logout().catch(() => notify('Sign-out could not be confirmed. Please retry.'))}>Sign out</Button></div></header> : <Topbar path={path} factory={factory} setFactory={setFactory} factoryNames={factoryNames} theme={theme} setTheme={setTheme} mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(open => !open)} incidents={incidents} cameras={cameras} alerts={alerts} navigate={navigate} role={role} setRole={setRole} />}
+      <main className="content"><div className="content-inner">{account ? <AccountPage user={account} title={groups.flatMap(group => group.items).find(item => item.path === path)?.label ?? 'Workspace'} /> : path === '/profile' ? <ProfilePage notify={notify} /> : !rolePaths[role].has(path) ? <div className="permission-denied"><div className="auth-symbol"><ShieldAlert size={20} /></div><div className="eyebrow">ROLE PERMISSION PREVIEW</div><h1>Access is limited for {roleNames[role]}.</h1><p>This demo role does not include this workspace module. Select another role from the profile menu to preview its navigation. A backend must enforce production permissions.</p><Button variant="primary" onClick={() => navigate('/')}>Return to command center</Button></div> : <PageView key={`${path}${location.search}`} path={path} search={location.search} navigate={navigate} theme={theme} setTheme={setTheme} factory={factory} setFactory={setFactory} factoryNames={factoryNames} setFactoryNames={setFactoryNames} zoneRecords={zoneRecords} setZoneRecords={setZoneRecords} audit={audit} recordAudit={recordAudit} notify={notify} incidents={incidents} setIncidents={setIncidents} alerts={alerts} setAlerts={setAlerts} cameras={cameras} setCameras={setCameras} users={users} setUsers={setUsers} detections={detections} setDetections={setDetections} evidence={evidence} setEvidence={setEvidence} models={models} setModels={setModels} />}</div></main>
+      <footer className="app-footer"><span><span className="footer-mark">O</span> ORAF-YOLO <span className="footer-divider">/</span> Industrial safety intelligence</span><span><i className="status-dot amber" />{account ? 'Authenticated workspace' : 'Demonstration workspace'}</span><span>Frontend integration scaffold</span></footer>
     </div>
     {toast && <Toast key={toastId} message={toast} onClose={() => setToast('')} />}
   </div>

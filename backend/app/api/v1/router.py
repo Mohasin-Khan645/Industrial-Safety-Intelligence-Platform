@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 
-from app.api.v1.endpoints import health
+from app.api.v1.endpoints import auth, facilities, health
 from app.schemas.health import ServiceInfo
 
 
@@ -13,6 +13,8 @@ def api_router(prefix: str) -> APIRouter:
 
 
 v1 = APIRouter(prefix="/v1")
+v1.include_router(auth.router)
+v1.include_router(facilities.router)
 
 
 @v1.get("/", tags=["service"])

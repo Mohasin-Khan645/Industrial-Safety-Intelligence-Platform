@@ -1,6 +1,6 @@
-# ORAF-YOLO backend · B2
+# ORAF-YOLO backend · B3
 
-This FastAPI service exposes application metadata, process health and PostgreSQL readiness. It establishes configuration, logging, request correlation, error handling and version routing for future APIs. The React application continues to use local demonstration data.
+FastAPI serves accounts, authorization, service metadata and health probes. PostgreSQL stores users, access grants, refresh sessions and authentication events. The React application supports connected accounts and a separate local demo.
 
 ## Run locally
 
@@ -80,7 +80,7 @@ Development runs without an env file. For local overrides, copy [.env.example](.
 
 Database settings also accept names without `ORAF_`, such as `DATABASE_URL` and `DB_POOL_SIZE`. Prefer the prefixed names and avoid setting both forms.
 
-For production, explicitly set `ORAF_ENVIRONMENT=production` and `ORAF_CORS_ORIGINS`. Use `[]` to deny all cross-origin browser access. Production rejects debug mode. Credentialed GET requests are allowed from listed origins. Wildcards, URL paths, credentials, queries and fragments are rejected. CORS controls browser access and supplies no authentication.
+For production, set `ORAF_ENVIRONMENT=production`, `ORAF_JWT_SIGNING_KEY` and `ORAF_CORS_ORIGINS`. Supply the same randomly generated signing key to every replica via a secret store. Configure exact HTTPS frontend origins for credentialed GET, POST and PATCH requests. Use `[]` for a service with no browser clients.
 
 The existing frontend client appends paths to `VITE_API_BASE_URL`. With its example base `http://localhost:8000/api`, the metadata path is `/v1/`. Health probes use the server root. The frontend has no Vite API proxy and requires no backend to run its demo.
 
@@ -107,6 +107,45 @@ Readiness runs `SELECT 1` through the application's SQLAlchemy pool. The applica
 ```
 
 Outside the application lifespan, `application` is `not_ready` and PostgreSQL is `not_checked`. After startup a missing URL returns `not_configured`, and a failed or timed-out check returns `unavailable`. All three cases return HTTP 503. Liveness never accesses PostgreSQL. YOLO remains unconfigured and is outside the readiness criteria.
+
+## Accounts and authorization
+
+After starting PostgreSQL and applying `alembic upgrade head`, start the frontend in connected mode from the repository root in another terminal.
+
+```powershell
+$env:VITE_DEMO_MODE = 'false'
+$env:VITE_API_BASE_URL = 'http://127.0.0.1:8000/api'
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
+
+Open `http://127.0.0.1:5173/register`. Use the same hostname for the browser and API so the Strict cookie works. Production requires HTTPS and a same-site frontend and API. Use a common origin behind a reverse proxy or same-site subdomains.
+
+| Method and path under `/api/v1` | Inputs and behavior |
+| --- | --- |
+| POST `/auth/register` | `full_name`, `email`, `password` (15–128 characters). Returns an unverified Viewer account. |
+| POST `/auth/login` | `email`, `password`. Returns a short-lived bearer access token and sets a host-only HttpOnly refresh cookie. |
+| POST `/auth/refresh` | Requires the cookie. Rotates it and returns a new access token. |
+| POST `/auth/logout` | Revokes the cookie's session family and clears the cookie. Repeat calls return 204. |
+| GET `/auth/me` | Bearer required. Returns profile, roles and effective permissions. |
+| PATCH `/users/me` | Bearer required. Accepts only `full_name`. |
+| POST `/auth/change-password` | Bearer, `current_password` and `new_password`. Ends all account sessions. |
+| GET `/auth/roles` | Requires `super_admin` and `users.read`. Returns role grants from PostgreSQL. |
+
+Send `X-ORAF-CSRF: 1` on each account POST or PATCH, including login. This custom header requires a CORS preflight for cross-origin browser requests. The API checks any supplied Origin against its allowlist on the actual request as well. The browser uses `credentials: include` and sends the bearer in the Authorization header. Its access token lives in memory. The production refresh cookie uses the `__Host-` prefix, Secure, HttpOnly, SameSite=Strict and path `/`.
+
+**Session policy.** Defaults are HS256, a 10-minute access token and a 7-day absolute refresh-family lifetime. JWT validation requires subject, session family, issuer, audience, token type, issued-at, expiration and token ID. Protected requests check current account status and a live database session. Rotation stores SHA-256 digests of opaque random refresh secrets. A reused rotated token revokes its family, including access tokens tied to that family. Concurrent writers lock the account row before evaluating token or login state. Five failed logins lock an account for 15 minutes and revoke its sessions. Login failures share a generic response. Argon2id defaults to 64 MiB, three iterations and one lane. See the adjustable limits in [.env.example](.env.example).
+
+**Authorization.** The `0002` migration seeds six roles and their explicit grants. Use dependencies in `app/auth/access.py` for server-side permission and role checks. For factory resources also apply the factory-scope dependency and constrain list queries to permitted factories. Only the platform administrator has global factory access. Other users have an empty factory scope until assignments exist. Authentication audit rows record event type, account, time, request ID, peer IP and a coarse client category.
+
+**First administrator.** From a trusted terminal with the intended database selected and migrated, create a fresh account using an unused email.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.auth.bootstrap --email admin@example.org --name "Platform Administrator"
+```
+
+The CLI prompts privately for the password and confirmation. It serializes bootstrap attempts and refuses to create a second first administrator or elevate an existing self-registered account. Public registration always assigns Viewer. Email delivery, password recovery, MFA, factory assignment management and business data APIs are later milestones.
+
+**Verification.** The real PostgreSQL tests exercise migrations, registration, lockout, session races, revocation, permission checks and audit records. From the repository root, `npm run test:auth-browser` runs Chrome against temporary local Vite, FastAPI and PostgreSQL instances. Install the backend test extra and frontend dependencies first. Use `ORAF_BROWSER_PATH` for an alternative Chromium executable. Docker must be running.
 
 ## Sessions and transactions
 
@@ -177,14 +216,16 @@ Without `--postgres`, selected integration tests are reported as skipped. With t
 Use a BuildKit-capable engine and run from `backend/`. After the local PostgreSQL block has started the database, use the Compose network and service hostname inside Docker. Stop any local Uvicorn instance using port 8000 first.
 
 ```powershell
-docker build -t oraf-yolo-backend:b2 .
+docker build -t oraf-yolo-backend:b3 .
+# For this local container run. Use a persistent secret store for deployment.
+$env:ORAF_JWT_SIGNING_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(48))"
 $containerUrl = "postgresql+asyncpg://oraf:$($env:POSTGRES_PASSWORD)@postgres:5432/oraf_dev"
 $hostUrl = $env:ORAF_DATABASE_URL
 try {
     $env:ORAF_DATABASE_URL = $containerUrl
-    docker run --rm --read-only --network oraf-yolo-dev_default -e ORAF_DATABASE_URL oraf-yolo-backend:b2 python -m alembic upgrade head
+    docker run --rm --read-only --network oraf-yolo-dev_default -e ORAF_DATABASE_URL -e ORAF_JWT_SIGNING_KEY oraf-yolo-backend:b3 python -m alembic upgrade head
     if ($LASTEXITCODE -ne 0) { throw "Migration failed" }
-    docker run --rm --read-only --network oraf-yolo-dev_default -e ORAF_DATABASE_URL -p 127.0.0.1:8000:8000 oraf-yolo-backend:b2
+    docker run --rm --read-only --network oraf-yolo-dev_default -e ORAF_DATABASE_URL -e ORAF_JWT_SIGNING_KEY -p 127.0.0.1:8000:8000 oraf-yolo-backend:b3
 } finally {
     $env:ORAF_DATABASE_URL = $hostUrl
 }
@@ -199,3 +240,24 @@ The image uses Python 3.13 slim, UID/GID 10001, runtime dependencies, applicatio
 - **Password changes**. PostgreSQL initializes credentials only on first use of an empty volume. Restore the matching password or perform an authorized role password change. Changing the local password file alone cannot change an existing role.
 - **Port conflict**. Change `POSTGRES_PORT` and the host URL together. The internal PostgreSQL port stays 5432.
 - **Revision mismatch**. Run `alembic history` and `alembic current` against the intended database, then apply the reviewed migration. Readiness checks connectivity only.
+# Factory hierarchy (B4)
+
+The facility model is `Factory -> Building -> Floor -> Zone`. Child codes are unique within their parent; factories have globally unique codes. Resources are archived instead of deleted so future operational records can retain their references. Migration `0003` adds these tables, factory memberships, a domain audit table and the B4 permission assignments. Upgrade with `alembic upgrade head`; downgrade to `0002` removes B4 tables while retaining permission catalog rows.
+
+All endpoints are under `/api/v1` and require a B3 access token:
+
+| Resource | Routes |
+| --- | --- |
+| Factories | `GET/POST /factories`, `GET/PATCH/DELETE /factories/{id}` |
+| Buildings | `GET/POST /factories/{factory_id}/buildings`, `GET/PATCH/DELETE /buildings/{id}` |
+| Floors | `GET/POST /buildings/{building_id}/floors`, `GET/PATCH/DELETE /floors/{id}` |
+| Zones | `GET/POST /floors/{floor_id}/zones`, `GET/PATCH/DELETE /zones/{id}` |
+| Memberships | `GET/POST /factories/{factory_id}/members`, `PATCH /factories/{factory_id}/members/{user_id}` |
+
+List endpoints return `{items,total,limit,offset}`. Factory lists accept `q`, `status`, `sort`, `limit` and `offset`; child lists accept pagination, and zone lists accept `zone_type` and `status`. DELETE archives a resource. Membership PATCH deactivates or reactivates an assignment.
+
+`super_admin` has global scope. Every other role needs an active `factory_memberships` row for every requested resource; permission grants are then checked independently. Factory creation is reserved for `super_admin`, and assigning a member never grants a role. `factory_admin` can manage assigned factory hierarchy and memberships; `safety_manager`, `safety_officer`, `operator` and `viewer` have facility read access consistent with their B3 roles. `operator` and `viewer` cannot manage facilities. Unassigned UUIDs return 404 after permission checks to avoid exposing resource existence.
+
+Factory-domain changes are written to `domain_audit_events` with actor, action, resource type/id, timestamp and non-sensitive metadata. Authentication events remain in `auth_events`.
+
+When `VITE_DEMO_MODE=true` (default), the existing browser-only facility demo remains active. Set it to `false` to use the authenticated B3 API. The connected screen loads the authorized hierarchy and supports create, rename, archive and membership assignment/deactivation. Membership assignment requires an existing active user UUID; role assignment remains in the B3 user administration workflow.

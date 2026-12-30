@@ -1,3 +1,5 @@
+import secrets
+
 import pytest
 from pydantic import ValidationError
 
@@ -84,6 +86,11 @@ def test_invalid_pool_settings(field: str, value: float) -> None:
 
 @pytest.mark.parametrize("environment", ["testing", "production"])
 def test_echo_restricted_to_development(environment: str) -> None:
-    assert not Settings(_env_file=None, environment=environment, cors_origins=[]).db_echo
+    assert not Settings(
+        _env_file=None,
+        environment=environment,
+        cors_origins=[],
+        jwt_signing_key=secrets.token_urlsafe(48),
+    ).db_echo
     with pytest.raises(ValidationError, match="SQL echo"):
         Settings(_env_file=None, environment=environment, cors_origins=[], db_echo=True)
