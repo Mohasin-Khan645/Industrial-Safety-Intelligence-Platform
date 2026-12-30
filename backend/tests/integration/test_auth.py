@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import secrets
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
@@ -19,7 +20,7 @@ from app.auth.bootstrap import bootstrap
 from app.auth.tokens import refresh_digest
 from app.core.config import Settings
 from app.main import create_app
-from app.models import AuthEvent, RefreshSession, User
+from app.models import AuthEvent, RefreshSession, User, UserRole
 from app.schemas.auth import Register
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
@@ -52,6 +53,7 @@ def account_settings(postgres_url: SecretStr) -> Settings:
         cors_origins=[ORIGIN],
         database_url=url.set(database="oraf_accounts_test").render_as_string(hide_password=False),
         jwt_signing_key=secrets.token_urlsafe(48),
+        camera_encryption_key=base64.urlsafe_b64encode(secrets.token_bytes(32)).decode(),
         login_failure_limit=2,
     )
     migrations = Config(Path(__file__).resolve().parents[2] / "alembic.ini")
@@ -102,6 +104,21 @@ async def enter(client: AsyncClient, data: dict[str, str], register: bool = True
 
 def bearer(raw: str) -> dict[str, str]:
     return {"Authorization": "Bearer " + raw}
+
+
+async def registered_admin(
+    client: AsyncClient, app: FastAPI
+) -> tuple[dict[str, str], dict[str, str]]:
+    data = identity()
+    created = await client.post(API + "/auth/register", json=data)
+    assert created.status_code == 201
+    token = await enter(client, data, False)
+    async with app.state.database.sessions() as session:
+        user = await session.scalar(select(User).where(User.email == data["email"]))
+        assert user is not None
+        session.add(UserRole(user_id=user.id, role_code="super_admin"))
+        await session.commit()
+    return data, bearer(token)
 
 
 async def test_registration_and_profile(browser: AsyncClient) -> None:
@@ -292,11 +309,9 @@ async def test_admin_bootstrap(browser: AsyncClient, account_settings: Settings)
 
 
 async def test_factory_hierarchy_and_membership_scope(
-    browser: AsyncClient, account_settings: Settings
+    browser: AsyncClient, account_app: FastAPI
 ) -> None:
-    admin_data = identity()
-    await bootstrap(account_settings, Register(**admin_data))
-    admin = bearer(await enter(browser, admin_data, False))
+    _, admin = await registered_admin(browser, account_app)
     factory = await browser.post(
         API + "/factories", json={"code": "SITE-A", "name": "Site A"}, headers=admin
     )
@@ -344,3 +359,114 @@ async def test_factory_hierarchy_and_membership_scope(
             f"{API}/zones/{zone.json()['id']}", json={"name": "Nope"}, headers=viewer
         )
     ).status_code == 403
+
+
+async def test_camera_inventory_connection_and_factory_authorization(
+    browser: AsyncClient, account_app: FastAPI
+) -> None:
+    _, admin = await registered_admin(browser, account_app)
+    factory = await browser.post(
+        API + "/factories", json={"code": "CAM-SITE", "name": "Camera site"}, headers=admin
+    )
+    building = await browser.post(
+        f"{API}/factories/{factory.json()['id']}/buildings",
+        json={"code": "BLD-C", "name": "Camera building"},
+        headers=admin,
+    )
+    floor = await browser.post(
+        f"{API}/buildings/{building.json()['id']}/floors",
+        json={"code": "F-C", "name": "Camera floor"},
+        headers=admin,
+    )
+    zone = await browser.post(
+        f"{API}/floors/{floor.json()['id']}/zones",
+        json={"code": "Z-C", "name": "Camera zone"},
+        headers=admin,
+    )
+    assert all(response.status_code == 201 for response in (factory, building, floor, zone))
+    created = await browser.post(
+        API + "/cameras",
+        json={"code": "CAM-TEST", "name": "Test camera", "zone_id": zone.json()["id"]},
+        headers=admin,
+    )
+    assert created.status_code == 201
+    camera_id = created.json()["id"]
+    assert created.json()["building_id"] == building.json()["id"]
+    assert created.json()["floor_id"] == floor.json()["id"]
+    assert created.json()["connectivity_status"] == "unknown"
+    assert created.json()["last_connectivity_check_at"] is None
+    listed = await browser.get(API + "/cameras?connectivity_status=unknown", headers=admin)
+    assert listed.json()["total"] == 1
+    assert (
+        await browser.patch(
+            f"{API}/cameras/{camera_id}/enabled", json={"enabled": False}, headers=admin
+        )
+    ).json()["connectivity_status"] == "unknown"
+    configured = await browser.patch(
+        f"{API}/cameras/{camera_id}/connection",
+        json={
+            "protocol": "rtsp",
+            "hostname": "10.10.0.5",
+            "port": 554,
+            "stream_path": "live/1",
+            "credentials": "operator:private-password",
+        },
+        headers=admin,
+    )
+    assert configured.status_code == 200
+    assert configured.json()["credential_configured"] is True
+    assert "credential_ciphertext" not in configured.json()
+    assert "private-password" not in configured.text
+    safe_connection = await browser.get(f"{API}/cameras/{camera_id}/connection", headers=admin)
+    assert safe_connection.status_code == 200
+    assert "private-password" not in safe_connection.text
+
+    viewer_data = identity()
+    await browser.post(API + "/auth/register", json=viewer_data)
+    viewer = bearer(await enter(browser, viewer_data, False))
+    viewer_id = (await browser.get(API + "/auth/me", headers=viewer)).json()["id"]
+    await browser.post(
+        f"{API}/factories/{factory.json()['id']}/members",
+        json={"user_id": viewer_id},
+        headers=admin,
+    )
+    assert (await browser.get(f"{API}/cameras/{camera_id}", headers=viewer)).status_code == 200
+    assert (
+        await browser.get(f"{API}/cameras/{camera_id}/connection", headers=viewer)
+    ).status_code == 403
+    assert (
+        await browser.post(
+            f"{API}/cameras/{camera_id}/health",
+            json={"connectivity_status": "online"},
+            headers=viewer,
+        )
+    ).status_code == 405
+    assert (
+        await browser.patch(f"{API}/cameras/{camera_id}", json={"name": "Blocked"}, headers=viewer)
+    ).status_code == 403
+
+    other_factory = await browser.post(
+        API + "/factories", json={"code": "CAM-OTHER", "name": "Other camera site"}, headers=admin
+    )
+    other_building = await browser.post(
+        f"{API}/factories/{other_factory.json()['id']}/buildings",
+        json={"code": "BLD-O", "name": "Other building"},
+        headers=admin,
+    )
+    other_floor = await browser.post(
+        f"{API}/buildings/{other_building.json()['id']}/floors",
+        json={"code": "F-O", "name": "Other floor"},
+        headers=admin,
+    )
+    other_zone = await browser.post(
+        f"{API}/floors/{other_floor.json()['id']}/zones",
+        json={"code": "Z-O", "name": "Other zone"},
+        headers=admin,
+    )
+    assert (
+        await browser.patch(
+            f"{API}/cameras/{camera_id}",
+            json={"zone_id": other_zone.json()["id"]},
+            headers=admin,
+        )
+    ).status_code == 409

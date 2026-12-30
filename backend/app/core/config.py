@@ -1,5 +1,7 @@
 """Validate settings once per application, independently of the working directory."""
 
+import base64
+import binascii
 import re
 from pathlib import Path
 from typing import Literal, Self
@@ -65,6 +67,7 @@ class Settings(BaseSettings):
     )
 
     jwt_signing_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    camera_encryption_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     jwt_algorithm: Literal["HS256"] = "HS256"
     token_issuer: str = Field(default="oraf-api", min_length=1)
     token_audience: str = Field(default="oraf-workspace", min_length=1)
@@ -83,6 +86,23 @@ class Settings(BaseSettings):
             key = value.get_secret_value()
             if len(key.encode()) < 32 or len(set(key)) < 10:
                 raise ValueError("Use a randomly generated JWT signing key of at least 32 bytes")
+        return value
+
+    @field_validator("camera_encryption_key")
+    @classmethod
+    def validate_camera_encryption_key(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not value.get_secret_value():
+            return None
+        if value is not None:
+            try:
+                raw = value.get_secret_value()
+                decoded = base64.urlsafe_b64decode(raw.encode())
+            except (ValueError, binascii.Error):
+                raise ValueError(
+                    "Camera encryption key must be URL-safe base64 for 32 random bytes"
+                ) from None
+            if len(decoded) != 32 or base64.urlsafe_b64encode(decoded).decode() != raw:
+                raise ValueError("Camera encryption key must decode to exactly 32 bytes")
         return value
 
     @field_validator("database_url")

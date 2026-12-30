@@ -1,4 +1,5 @@
 from .auth_event import AuthEvent
+from .camera import Camera, CameraConnection
 from .domain_audit import DomainAudit
 from .facility import Building, Factory, FactoryMembership, Floor, Zone
 from .permission import Permission
@@ -11,6 +12,8 @@ from .user_role import UserRole
 __all__ = [
     "AuthEvent",
     "Building",
+    "Camera",
+    "CameraConnection",
     "DomainAudit",
     "Factory",
     "FactoryMembership",

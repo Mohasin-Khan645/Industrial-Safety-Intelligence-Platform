@@ -261,3 +261,29 @@ List endpoints return `{items,total,limit,offset}`. Factory lists accept `q`, `s
 Factory-domain changes are written to `domain_audit_events` with actor, action, resource type/id, timestamp and non-sensitive metadata. Authentication events remain in `auth_events`.
 
 When `VITE_DEMO_MODE=true` (default), the existing browser-only facility demo remains active. Set it to `false` to use the authenticated B3 API. The connected screen loads the authorized hierarchy and supports create, rename, archive and membership assignment/deactivation. Membership assignment requires an existing active user UUID; role assignment remains in the B3 user administration workflow.
+
+# Camera management (B5)
+
+Migration `0004` adds `cameras` and `camera_connections`. Each camera belongs to one B4 factory and one zone; create and reassignment resolve the zone's floor/building/factory on the server and reject cross-factory changes. Camera codes are globally unique. Camera type is one of `fixed`, `dome`, `bullet`, `ptz`, `thermal`, or `other`. Operational state (`active`, `inactive`, `maintenance`, `archived`), enabled state, and connectivity (`unknown`, `online`, `offline`) are separate fields. New cameras start as enabled with connectivity `unknown`; B5 does not probe streams.
+
+Routes under `/api/v1`:
+
+| Method and route | Permission | Behavior |
+| --- | --- | --- |
+| `GET /cameras` | `cameras.read` | Search, sort, paginate, and filter by factory, building, floor, zone, type, operational/connectivity state, and enabled state. |
+| `POST /cameras` | `cameras.manage` | Register in an accessible active zone. |
+| `GET /cameras/{id}` | `cameras.read` | Retrieve scoped metadata. |
+| `PATCH /cameras/{id}` | `cameras.manage` | Update metadata or assign another zone in the same authorized factory. |
+| `DELETE /cameras/{id}` | `cameras.manage` | Archive and disable; the row is retained. |
+| `PATCH /cameras/{id}/enabled` | `cameras.manage` | Enable or disable without changing connectivity. |
+| `GET /cameras/{id}/health` | `cameras.read` | Return enabled, operational and honest connectivity state plus last check time. |
+| `GET/PATCH /cameras/{id}/connection` | `cameras.configure` | Read safe connection metadata or configure it. Secret ciphertext is omitted. |
+| `PATCH /cameras/{id}/connection/credentials` | `cameras.configure` | Replace credentials without returning or auditing their value. |
+
+`super_admin` and assigned `factory_admin` users receive `cameras.manage` and `cameras.configure`. Existing reader roles retain `cameras.read`; viewers and operators receive no camera write permissions. Every camera detail or mutation checks active B4 factory membership in addition to the role permission. Connection configuration access is separately restricted by `cameras.configure` because host and path disclose internal network information.
+
+Connection protocols are `rtsp`, `onvif`, `http_snapshot`, and `custom`. The API accepts hostname/IP, port, path/source references, timeout, a credential reference, and safe metadata. It rejects full URLs and secret-like metadata keys. Credential input is a transient `SecretStr`; AES-GCM uses a fresh 96-bit nonce and the camera UUID as authenticated additional data. The database stores only base64 nonce+ciphertext. The application response exposes only a boolean indicating whether credentials are configured. There is no hardcoded key or fallback. Generate a 32-byte key with `python -c "import base64,secrets; print(base64.urlsafe_b64encode(secrets.token_bytes(32)).decode())"`, provide it as `ORAF_CAMERA_ENCRYPTION_KEY` through a secret manager, and never commit it. Without a key, camera metadata remains usable, but requests that set credentials return 503. Back up the key separately; losing it makes stored credentials unrecoverable. Replace credentials through the credentials endpoint after rotating a device password.
+
+The internal worker function `app.services.camera_health.report_connectivity` is the only B5 status update interface. It rejects naive/future/stale timestamps and unsafe diagnostic codes; there is no public endpoint that can mark a camera online. Diagnostic codes remain internal and are not returned in ordinary camera responses. No RTSP decode, ONVIF probe, live preview, or inference is implemented.
+
+With `VITE_DEMO_MODE=false`, the existing camera route uses the authenticated API for inventory, registration, edits, zone assignment, operational state, enable/disable, archival, filters, pagination and safe connection configuration. Secret form input exists only in component memory and is cleared on save or close. Demo mode retains its original local records and actions. Run the usual backend tests, `npm run lint`, `npm run typecheck`, `npm run test:routes`, `npm run test:interactions`, and `npm run build`. PostgreSQL integration and browser runs require Docker as described above.

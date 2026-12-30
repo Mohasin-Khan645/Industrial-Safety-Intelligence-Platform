@@ -1,5 +1,3 @@
-"""Factory hierarchy and membership APIs with per-resource factory scoping."""
-
 from typing import Annotated
 from uuid import UUID
 

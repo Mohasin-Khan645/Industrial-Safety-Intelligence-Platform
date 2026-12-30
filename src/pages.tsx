@@ -15,6 +15,7 @@ import { Badge, Button, DataTable, DetectionOverlay, Dialog, Drawer, EmptyState,
 import { cameraPreviewAssets } from './services/cameraPreviews'
 import { appConfig } from './config/env'
 import { ConnectedFacilitiesPage } from './ConnectedFacilitiesPage'
+import { ConnectedCameraPage } from './ConnectedCameraPage'
 
 type Notify = (message: string) => void
 type PageProps = {
@@ -356,7 +357,13 @@ function AlertPage({ search, alerts, setAlerts, navigate, notify, recordAudit }:
   </>
 }
 
-function CameraPage({ search, cameras, setCameras, notify, factoryNames, zoneRecords, setZoneRecords, recordAudit }: Pick<PageProps, 'search' | 'cameras' | 'setCameras' | 'notify' | 'factoryNames' | 'zoneRecords' | 'setZoneRecords' | 'recordAudit'>) {
+type CameraPageProps = Pick<PageProps, 'search' | 'cameras' | 'setCameras' | 'notify' | 'factoryNames' | 'zoneRecords' | 'setZoneRecords' | 'recordAudit'>
+
+function CameraPage(props: CameraPageProps) {
+  return appConfig.isDemo ? <DemoCameraPage {...props} /> : <ConnectedCameraPage notify={props.notify} />
+}
+
+function DemoCameraPage({ search, cameras, setCameras, notify, factoryNames, zoneRecords, setZoneRecords, recordAudit }: CameraPageProps) {
   const [open, setOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)

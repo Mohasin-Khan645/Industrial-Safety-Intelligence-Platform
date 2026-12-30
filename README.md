@@ -52,3 +52,7 @@ Open [Swagger UI](http://127.0.0.1:8000/docs) in development. The service expose
 # Factory and zone management
 
 The B4 backend adds factory, building, floor and zone records plus factory-user memberships. Factory scope is enforced on every resource endpoint: `super_admin` is global, while all other users require active membership in each factory they access. The permission matrix, API routes, migration command and connected versus demo frontend behavior are documented in [backend/README.md](backend/README.md#factory-hierarchy-b4).
+
+# Camera management
+
+B5 adds secure camera metadata and configuration under B4 zones. Camera records begin with connectivity `unknown`; registration and enablement do not claim that a stream is online. Credentials use AES-256-GCM with `ORAF_CAMERA_ENCRYPTION_KEY`, and are never returned by the API. Configure the key only through a deployment secret store. Migration and API details are in [backend/README.md](backend/README.md#camera-management-b5).

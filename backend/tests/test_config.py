@@ -1,3 +1,4 @@
+import base64
 import os
 import secrets
 from pathlib import Path
@@ -78,6 +79,13 @@ def test_production_denies_cross_origin_access_with_empty_list() -> None:
         ORAF_JWT_SIGNING_KEY=secrets.token_urlsafe(48),
     ):
         assert Settings(_env_file=None).cors_origins == []
+
+
+def test_camera_encryption_key_accepts_only_32_byte_urlsafe_key() -> None:
+    key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode()
+    assert Settings(_env_file=None, camera_encryption_key=key).camera_encryption_key is not None
+    with pytest.raises(ValidationError):
+        Settings(_env_file=None, camera_encryption_key="not-a-real-key")
 
 
 def test_server_uses_validated_settings() -> None:

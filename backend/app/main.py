@@ -21,6 +21,7 @@ from app.core.exceptions import (
 from app.core.logging import configure_logging, logger
 from app.db.engine import Database
 from app.middleware.request_context import RequestContextMiddleware
+from app.services.camera_secrets import CameraSecrets
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -33,6 +34,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             application.state.database = database
             application.state.passwords = Passwords(config)
             application.state.tokens = Tokens(config)
+            application.state.camera_secrets = CameraSecrets(config.camera_encryption_key)
             logger.info("startup environment=%s", config.environment)
             application.state.ready = True
             try:
@@ -40,6 +42,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             finally:
                 application.state.ready = False
                 application.state.database = None
+                application.state.camera_secrets = None
                 if database is not None:
                     await database.dispose()
                 logger.info("shutdown")
