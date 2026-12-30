@@ -12,12 +12,21 @@ export class ApiError extends Error {
   }
 }
 
+export function resolveApiUrl(path: string): string {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
+  if (normalizedPath.startsWith('/health/')) {
+    const apiOrigin = new URL(appConfig.apiBaseUrl, window.location.origin).origin
+    return `${apiOrigin}${normalizedPath}`
+  }
+  return `${appConfig.apiBaseUrl}${normalizedPath}`
+}
+
 export async function apiRequest<TResponse>(path: string, init: RequestInit = {}): Promise<TResponse> {
   const headers = new Headers(init.headers)
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
   let response: Response
   try {
-    response = await fetch(`${appConfig.apiBaseUrl}${path.startsWith('/') ? path : `/${path}`}`, { ...init, headers, credentials: 'include' })
+    response = await fetch(resolveApiUrl(path), { ...init, headers, credentials: 'include' })
   } catch (error) {
     throw new ApiError('The API could not be reached.', 0, error)
   }

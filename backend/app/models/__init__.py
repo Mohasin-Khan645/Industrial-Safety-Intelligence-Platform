@@ -8,16 +8,21 @@ from .role import Role
 from .role_permission import RolePermission
 from .user import User
 from .user_role import UserRole
+from .workplace import Detection, Incident, IncidentDetection, IncidentNote
 
 __all__ = [
     "AuthEvent",
     "Building",
     "Camera",
     "CameraConnection",
+    "Detection",
     "DomainAudit",
     "Factory",
     "FactoryMembership",
     "Floor",
+    "Incident",
+    "IncidentDetection",
+    "IncidentNote",
     "Permission",
     "RefreshSession",
     "Role",

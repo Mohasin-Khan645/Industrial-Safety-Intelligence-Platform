@@ -202,7 +202,8 @@ export const routePermissions: Record<string, string> = {
   '/settings': 'settings.manage',
 }
 export function allowedPaths(user: Account) {
-  const paths = new Set(['/', '/profile'])
+  // Readiness is a public API probe, so every authenticated account can see it.
+  const paths = new Set(['/', '/profile', '/health', '/models'])
   for (const [path, permission] of Object.entries(routePermissions)) {
     if (path === '/users' && !user.roles.includes('super_admin')) continue
     if (user.permissions.includes(permission)) paths.add(path)

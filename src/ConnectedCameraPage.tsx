@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Plus, ShieldCheck, Video } from 'lucide-react'
+import { Plus, RefreshCw, ShieldCheck, Video } from 'lucide-react'
 import { Badge, Button, Dialog, Drawer, EmptyState, PageHeading, Panel, SelectField, TextField } from './components'
 import { authenticated } from './services/auth'
 
@@ -234,7 +234,7 @@ export function ConnectedCameraPage({ notify }: { notify: (message: string) => v
   }
 
   return <>
-    <PageHeading eyebrow="DEVICE INVENTORY · CONNECTED" title="Camera management" description="Manage registered camera metadata. Stream connectivity is unknown until a trusted worker reports a real probe." actions={<Button variant="primary" icon={Plus} disabled={!canManage} onClick={openCreate}>Register camera</Button>}>
+    <PageHeading eyebrow="DEVICE INVENTORY · CONNECTED" title="Camera management" description="Manage registered camera metadata. Stream connectivity is unknown until a trusted worker reports a real probe." actions={<><Button icon={RefreshCw} onClick={() => void load(0)}>Refresh</Button><Button variant="primary" icon={Plus} disabled={!canManage} onClick={openCreate}>Register camera</Button></>}>
       <div className="demo-note"><span className="status-dot amber" />No live preview or camera connection probe is implemented in B5.</div>
     </PageHeading>
     {error && <p className="form-error" role="alert">{error}</p>}

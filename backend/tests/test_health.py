@@ -124,5 +124,13 @@ async def test_documentation_access(environment: str) -> None:
         assert schema.status_code == expected
         if expected == 200:
             paths = set(schema.json()["paths"])
-            assert {"/api/v1/", "/health/live", "/health/ready", "/api/v1/auth/login"} <= paths
+            assert {
+                "/api/v1/",
+                "/health/live",
+                "/health/ready",
+                "/api/v1/auth/login",
+                "/api/v1/detections",
+                "/api/v1/incidents",
+                "/api/v1/incidents/{incident_id}/timeline",
+            } <= paths
             assert all(path.startswith(("/api/v1/", "/health/")) for path in paths)

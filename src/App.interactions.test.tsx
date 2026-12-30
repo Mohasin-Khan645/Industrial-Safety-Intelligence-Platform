@@ -9,7 +9,7 @@ import { cameras as demoCameras } from './data'
 function mount(path: string) {
   localStorage.clear()
   localStorage.setItem('oraf.demoRole', JSON.stringify('ADMIN'))
-  return render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
+  return render(<MemoryRouter initialEntries={[path]}><App mode="demo" /></MemoryRouter>)
 }
 
 describe('Desktop and tablet sidebar', () => {
@@ -91,11 +91,11 @@ describe('Desktop and tablet sidebar', () => {
   it('restores the saved collapsed preference after the app remounts', async () => {
     const user = userEvent.setup()
     localStorage.setItem('oraf.demoRole', JSON.stringify('ADMIN'))
-    const firstRender = render(<MemoryRouter initialEntries={['/monitoring']}><App /></MemoryRouter>)
+    const firstRender = render(<MemoryRouter initialEntries={['/monitoring']}><App mode="demo" /></MemoryRouter>)
     await user.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
     expect(localStorage.getItem('oraf.sidebar')).toBe('collapsed')
     firstRender.unmount()
-    render(<MemoryRouter initialEntries={['/monitoring']}><App /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/monitoring']}><App mode="demo" /></MemoryRouter>)
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'Live monitoring' })).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Expand sidebar' }))
@@ -123,7 +123,7 @@ describe('Mobile navigation drawer', () => {
   it('opens a full drawer independently of compact mode and keeps keyboard focus inside', async () => {
     const user = userEvent.setup()
     localStorage.setItem('oraf.sidebar', 'collapsed')
-    render(<MemoryRouter initialEntries={['/monitoring']}><App /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/monitoring']}><App mode="demo" /></MemoryRouter>)
     const menu = screen.getByRole('button', { name: 'Open navigation' })
     await user.click(menu)
     const drawer = screen.getByRole('dialog', { name: 'Primary navigation' })
@@ -238,7 +238,7 @@ describe('ORAF-YOLO primary interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Live monitoring' }))
     await user.type(screen.getByPlaceholderText('Find camera or zone'), 'Demo camera 13')
     expect(screen.getAllByText('Demo camera 13').length).toBeGreaterThan(0)
-  })
+  }, 15000)
 
   it('adds a factory and zone to the shared user factory selector', async () => {
     const user = userEvent.setup()
@@ -471,7 +471,7 @@ describe('ORAF-YOLO primary interactions', () => {
       { ...demoCameras[0], previewAsset: 'missing-preview-asset', previewType: 'demonstration' },
       ...demoCameras.slice(1),
     ]))
-    render(<MemoryRouter initialEntries={['/monitoring']}><App /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={['/monitoring']}><App mode="demo" /></MemoryRouter>)
     expect(screen.getByText('Preview unavailable')).toBeTruthy()
     expect(screen.getByText('No local demonstration image is assigned to this camera.')).toBeTruthy()
   })

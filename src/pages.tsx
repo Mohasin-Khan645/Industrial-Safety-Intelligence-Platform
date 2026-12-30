@@ -13,12 +13,13 @@ import { categories, factories, pageMetadata } from './services/mock'
 import { calculateSeveritySummary, filterIncidentsByScope, severityConfig, type Alert, type Camera, type Detection, type Incident, type IncidentScope, type ModelVersion, type Severity, type TableItem, type UserRecord, type ZoneRecord } from './data'
 import { Badge, Button, DataTable, DetectionOverlay, Dialog, Drawer, EmptyState, Metric, PageHeading, Panel, SelectField, TextField, type NormalizedDetectionOverlayData } from './components'
 import { cameraPreviewAssets } from './services/cameraPreviews'
-import { appConfig } from './config/env'
 import { ConnectedFacilitiesPage } from './ConnectedFacilitiesPage'
 import { ConnectedCameraPage } from './ConnectedCameraPage'
+import { ConnectedDetectionPage, ConnectedIncidentPage } from './ConnectedWorkplacePages'
 
 type Notify = (message: string) => void
 type PageProps = {
+  demoMode: boolean
   path: string
   search: string
   navigate: (path: string) => void
@@ -292,7 +293,7 @@ function SearchableTable({ rows, columns, notify, title, eyebrow, description, a
 }
 
 function makeIncidentRow(item: Incident): TableItem { return { id: item.id, title: item.title, severity: item.severity, status: item.status, category: item.category, camera: item.camera, factory: item.factory, zone: item.zone, timestamp: item.timestamp, assignee: item.assignee } }
-function IncidentPage({ search, factory, incidents, setIncidents, evidence, setEvidence, notify, recordAudit, factoryNames, zoneRecords, cameras, users }: Pick<PageProps, 'search' | 'factory' | 'incidents' | 'setIncidents' | 'evidence' | 'setEvidence' | 'notify' | 'recordAudit' | 'factoryNames' | 'zoneRecords' | 'cameras' | 'users'>) {
+function DemoIncidentPage({ search, factory, incidents, setIncidents, evidence, setEvidence, notify, recordAudit, factoryNames, zoneRecords, cameras, users }: Pick<PageProps, 'search' | 'factory' | 'incidents' | 'setIncidents' | 'evidence' | 'setEvidence' | 'notify' | 'recordAudit' | 'factoryNames' | 'zoneRecords' | 'cameras' | 'users'>) {
   const params = new URLSearchParams(search)
   const [selected, setSelected] = useState<Incident | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
@@ -357,10 +358,10 @@ function AlertPage({ search, alerts, setAlerts, navigate, notify, recordAudit }:
   </>
 }
 
-type CameraPageProps = Pick<PageProps, 'search' | 'cameras' | 'setCameras' | 'notify' | 'factoryNames' | 'zoneRecords' | 'setZoneRecords' | 'recordAudit'>
+type CameraPageProps = Pick<PageProps, 'demoMode' | 'search' | 'cameras' | 'setCameras' | 'notify' | 'factoryNames' | 'zoneRecords' | 'setZoneRecords' | 'recordAudit'>
 
 function CameraPage(props: CameraPageProps) {
-  return appConfig.isDemo ? <DemoCameraPage {...props} /> : <ConnectedCameraPage notify={props.notify} />
+  return props.demoMode ? <DemoCameraPage {...props} /> : <ConnectedCameraPage notify={props.notify} />
 }
 
 function DemoCameraPage({ search, cameras, setCameras, notify, factoryNames, zoneRecords, setZoneRecords, recordAudit }: CameraPageProps) {
@@ -487,10 +488,10 @@ function HealthPage({ notify }: { notify: Notify }) {
   return <><PageHeading eyebrow="PLATFORM STATUS" title="System health" description="Integration status is reported honestly until services are connected." actions={<Button icon={RefreshCw} onClick={() => { setChecked('Just now'); notify('Local integration status refreshed. No connected services were probed.') }}>Refresh status</Button>}><div className="demo-note"><span className="status-dot amber" />Status describes integration availability, not underlying production health</div></PageHeading><div className="health-header"><div><span className="status-dot amber" /><b>Integrations not configured</b><small>Last check {checked}</small></div><Badge tone="warning">Setup required</Badge></div><div className="service-grid">{services.map(({ name, note, status, icon: Icon }) => <Panel key={name}><div className="service-card"><div className="service-icon"><Icon size={17} /></div><div><b>{name}</b><span>{note}</span><Badge tone="neutral" dot>{status}</Badge></div><span className="service-pending">—</span></div></Panel>)}</div><Panel title="Runtime metrics" subtitle="Unavailable until a trusted backend metrics endpoint is configured"><div className="runtime-grid">{[['CPU utilization', '—'], ['Memory utilization', '—'], ['GPU utilization', '—'], ['Inference latency', '—'], ['Processing FPS', '—'], ['Queue length', '—'], ['Camera uptime', '—']].map(([label, value]) => <div key={label}><small>{label}</small><b>{value}</b><span>Awaiting integration</span></div>)}</div></Panel></>
 }
 
-type FacilitiesProps = Pick<PageProps, 'notify' | 'factoryNames' | 'setFactoryNames' | 'zoneRecords' | 'setZoneRecords' | 'cameras' | 'setCameras' | 'alerts' | 'setAlerts' | 'detections' | 'setDetections' | 'setIncidents' | 'setUsers' | 'recordAudit' | 'factory' | 'setFactory'>
+type FacilitiesProps = Pick<PageProps, 'demoMode' | 'notify' | 'factoryNames' | 'setFactoryNames' | 'zoneRecords' | 'setZoneRecords' | 'cameras' | 'setCameras' | 'alerts' | 'setAlerts' | 'detections' | 'setDetections' | 'setIncidents' | 'setUsers' | 'recordAudit' | 'factory' | 'setFactory'>
 
 function FacilitiesPage(props: FacilitiesProps) {
-  return appConfig.isDemo ? <DemoFacilitiesPage {...props} /> : <ConnectedFacilitiesPage notify={props.notify} setFactoryNames={props.setFactoryNames} setWorkspaceFactory={props.setFactory} setZoneRecords={props.setZoneRecords} />
+  return props.demoMode ? <DemoFacilitiesPage {...props} /> : <ConnectedFacilitiesPage notify={props.notify} setFactoryNames={props.setFactoryNames} setWorkspaceFactory={props.setFactory} setZoneRecords={props.setZoneRecords} />
 }
 
 function DemoFacilitiesPage({ notify, factoryNames, setFactoryNames, zoneRecords, setZoneRecords, cameras, setCameras, setAlerts, setDetections, setIncidents, setUsers, recordAudit, factory, setFactory }: FacilitiesProps) {
@@ -582,7 +583,7 @@ function EvidencePage({ evidence, setEvidence, incidents, setIncidents, cameras,
   return <><SearchableTable title="Evidence library" eyebrow="CASE MATERIAL" description="Demonstration metadata is persisted locally; object storage and secure file delivery are not connected." rows={evidence} columns={['id', 'file', 'type', 'incident', 'camera', 'captured', 'size']} notify={notify} onSelect={setSelected} action={<Button variant="primary" icon={FilePlus2} onClick={() => setUploadOpen(true)}>Add evidence</Button>} filters={[{ key: 'type', label: 'Type', options: [...new Set(evidence.map(item => String(item.type)))] }, { key: 'incident', label: 'Incident', options: [...new Set(evidence.map(item => String(item.incident ?? 'Unlinked')))] }, { key: 'camera', label: 'Camera', options: [...new Set(evidence.map(item => String(item.camera ?? '—')))] }]} rowActions={row => <Button size="sm" variant="quiet" onClick={() => notify(`${row.file}: download unavailable until object storage is connected.`)}>Download</Button>} /><div className="evidence-notice"><HardDrive size={16} /><span><b>Storage integration pending</b> · file metadata is saved locally; selected file bytes are not uploaded or persisted.</span></div><Dialog open={uploadOpen} title="Add evidence metadata" description="The selected file stays in your browser and is not uploaded or saved." onClose={() => { setUploadOpen(false); setFile(null); setValidation('') }}><form className="dialog-form" onSubmit={createEvidence}><label className="form-field"><span>Evidence file *</span><input className="evidence-file-input" type="file" accept="image/*,video/*,.pdf" aria-label="Choose evidence file" onChange={event => { setFile(event.currentTarget.files?.[0] ?? null); setValidation('') }} /></label>{file && <div className="file-selection">{file.name} · {Math.max(1, Math.round(file.size / 1024))} KB metadata</div>}<SelectField label="Related incident" value={incident} options={['Unlinked', ...incidents.map(item => item.id)]} onChange={setIncident} /><SelectField label="Related camera" value={camera} options={['—', ...cameras.map(item => item.id)]} onChange={setCamera} />{validation && <div className="form-error">{validation}</div>}<div className="form-actions"><Button onClick={() => setUploadOpen(false)}>Cancel</Button><Button variant="primary" type="submit">Save metadata</Button></div></form></Dialog><Drawer open={Boolean(selected)} title={String(selected?.file ?? '')} eyebrow={String(selected?.id ?? '')} onClose={() => setSelected(null)}>{selected && <><div className="evidence-preview"><FilePlus2 size={24} /><span>Preview unavailable</span><small>Connect an authorized evidence storage service.</small></div><div className="detail-grid">{Object.entries(selected).filter(([key]) => key !== 'id').map(([key, value]) => <div key={key}><small>{key}</small><b>{String(value)}</b></div>)}</div><SelectField label="Related incident" value={String(selected.incident ?? 'Unlinked')} options={['Unlinked', ...incidents.map(item => item.id)]} onChange={value => updateLink('incident', value)} /><SelectField label="Related camera" value={String(selected.camera ?? '—')} options={['—', ...cameras.map(item => item.id)]} onChange={value => updateLink('camera', value)} /><Button onClick={() => notify('Evidence download is unavailable until storage is connected.')}>Download evidence</Button></>}</Drawer></>
 }
 
-function DetectionPage({ search, detections, setDetections, cameras, factoryNames, navigate, recordAudit, notify }: Pick<PageProps, 'search' | 'detections' | 'setDetections' | 'cameras' | 'factoryNames' | 'navigate' | 'recordAudit' | 'notify'>) {
+function DemoDetectionPage({ search, detections, setDetections, cameras, factoryNames, navigate, recordAudit, notify }: Pick<PageProps, 'search' | 'detections' | 'setDetections' | 'cameras' | 'factoryNames' | 'navigate' | 'recordAudit' | 'notify'>) {
   const [selected, setSelected] = useState<TableItem | null>(null)
   const cameraById = new Map(cameras.map(camera => [camera.id, camera]))
   const rows = detections.map(item => ({ id: item.id, category: item.category, confidence: item.confidence, confidenceBand: item.confidence >= 0.9 ? '90% and above' : item.confidence >= 0.7 ? '70–89%' : 'Under 70%', camera: item.camera, factory: cameraById.get(item.camera)?.factory ?? 'Unknown', zone: item.zone, timestamp: item.timestamp, ageDays: item.ageDays ?? 0, tracking: item.tracking, verification: item.verification, incident: item.incident }))
@@ -595,21 +596,33 @@ function AuditPage({ audit, notify }: Pick<PageProps, 'audit' | 'notify'>) {
   return <><div className="audit-note"><ShieldCheck size={16} /><span><b>Demonstration audit trail</b> · locally recorded actions are shown alongside sample entries; authoritative actor and IP data require the backend.</span></div><SearchableTable title="Activity trail" eyebrow="AUDIT LOG" description="Review sample and locally recorded workspace activity." rows={audit} columns={['id', 'user', 'action', 'resource', 'timestamp', 'ip']} notify={notify} filters={[{ key: 'action', label: 'Action', options: [...new Set(audit.map(row => String(row.action)))] }]} rowActions={row => <Button size="sm" variant="quiet" onClick={() => notify(`Audit details for ${row.id}: ${String(row.details ?? 'No additional details.')}`)}>Inspect</Button>} /></>
 }
 
+function IncidentPage(props: Pick<PageProps, 'demoMode' | 'search' | 'factory' | 'incidents' | 'setIncidents' | 'evidence' | 'setEvidence' | 'notify' | 'recordAudit' | 'factoryNames' | 'zoneRecords' | 'cameras' | 'users'>) {
+  return props.demoMode
+    ? <DemoIncidentPage {...props} />
+    : <ConnectedIncidentPage search={props.search} notify={props.notify} />
+}
+
+function DetectionPage(props: Pick<PageProps, 'demoMode' | 'search' | 'detections' | 'setDetections' | 'cameras' | 'factoryNames' | 'navigate' | 'recordAudit' | 'notify'>) {
+  return props.demoMode
+    ? <DemoDetectionPage {...props} />
+    : <ConnectedDetectionPage search={props.search} notify={props.notify} navigate={props.navigate} />
+}
+
 export function PageView(props: PageProps) {
   const { path, factory, notify } = props
   if (path === '/') return <Dashboard factory={factory} factoryNames={props.factoryNames} zoneRecords={props.zoneRecords} audit={props.audit} incidents={props.incidents} alerts={props.alerts} cameras={props.cameras} detections={props.detections} notify={notify} navigate={props.navigate} />
   if (path === '/monitoring') return <MonitoringPage factory={factory} cameras={props.cameras} detections={props.detections} incidents={props.incidents} notify={notify} navigate={props.navigate} />
-  if (path === '/incidents') return <IncidentPage search={props.search} factory={factory} incidents={props.incidents} setIncidents={props.setIncidents} evidence={props.evidence} setEvidence={props.setEvidence} cameras={props.cameras} factoryNames={props.factoryNames} zoneRecords={props.zoneRecords} users={props.users} recordAudit={props.recordAudit} notify={notify} />
+  if (path === '/incidents') return <IncidentPage demoMode={props.demoMode} search={props.search} factory={factory} incidents={props.incidents} setIncidents={props.setIncidents} evidence={props.evidence} setEvidence={props.setEvidence} cameras={props.cameras} factoryNames={props.factoryNames} zoneRecords={props.zoneRecords} users={props.users} recordAudit={props.recordAudit} notify={notify} />
   if (path === '/alerts') return <AlertPage search={props.search} alerts={props.alerts} setAlerts={props.setAlerts} navigate={props.navigate} recordAudit={props.recordAudit} notify={notify} />
-  if (path === '/cameras') return <CameraPage search={props.search} cameras={props.cameras} setCameras={props.setCameras} zoneRecords={props.zoneRecords} setZoneRecords={props.setZoneRecords} factoryNames={props.factoryNames} recordAudit={props.recordAudit} notify={notify} />
+  if (path === '/cameras') return <CameraPage demoMode={props.demoMode} search={props.search} cameras={props.cameras} setCameras={props.setCameras} zoneRecords={props.zoneRecords} setZoneRecords={props.setZoneRecords} factoryNames={props.factoryNames} recordAudit={props.recordAudit} notify={notify} />
   if (path === '/users') return <UserPage users={props.users} setUsers={props.setUsers} factoryNames={props.factoryNames} recordAudit={props.recordAudit} notify={notify} />
   if (path === '/models') return <ModelPage models={props.models} setModels={props.setModels} recordAudit={props.recordAudit} notify={notify} />
   if (path === '/analytics') return <AnalyticsPage factory={factory} factoryNames={props.factoryNames} incidents={props.incidents} cameras={props.cameras} detections={props.detections} notify={notify} />
   if (path === '/health') return <HealthPage notify={notify} />
-  if (path === '/facilities') return <FacilitiesPage factory={factory} setFactory={props.setFactory} factoryNames={props.factoryNames} setFactoryNames={props.setFactoryNames} zoneRecords={props.zoneRecords} setZoneRecords={props.setZoneRecords} cameras={props.cameras} setCameras={props.setCameras} alerts={props.alerts} setAlerts={props.setAlerts} detections={props.detections} setDetections={props.setDetections} setIncidents={props.setIncidents} setUsers={props.setUsers} recordAudit={props.recordAudit} notify={notify} />
+  if (path === '/facilities') return <FacilitiesPage demoMode={props.demoMode} factory={factory} setFactory={props.setFactory} factoryNames={props.factoryNames} setFactoryNames={props.setFactoryNames} zoneRecords={props.zoneRecords} setZoneRecords={props.setZoneRecords} cameras={props.cameras} setCameras={props.setCameras} alerts={props.alerts} setAlerts={props.setAlerts} detections={props.detections} setDetections={props.setDetections} setIncidents={props.setIncidents} setUsers={props.setUsers} recordAudit={props.recordAudit} notify={notify} />
   if (path === '/settings') return <SettingsPage recordAudit={props.recordAudit} notify={notify} theme={props.theme} setTheme={props.setTheme} />
   if (path === '/evidence') return <EvidencePage evidence={props.evidence} setEvidence={props.setEvidence} incidents={props.incidents} setIncidents={props.setIncidents} cameras={props.cameras} recordAudit={props.recordAudit} notify={notify} />
-  if (path === '/detections') return <DetectionPage search={props.search} detections={props.detections} setDetections={props.setDetections} cameras={props.cameras} factoryNames={props.factoryNames} navigate={props.navigate} recordAudit={props.recordAudit} notify={notify} />
+  if (path === '/detections') return <DetectionPage demoMode={props.demoMode} search={props.search} detections={props.detections} setDetections={props.setDetections} cameras={props.cameras} factoryNames={props.factoryNames} navigate={props.navigate} recordAudit={props.recordAudit} notify={notify} />
   if (path === '/audit') return <AuditPage audit={props.audit} notify={notify} />
   const metadata = pageMetadata[path]
   return metadata ? <PageHeading eyebrow={metadata.eyebrow} title={metadata.title} description={metadata.description} /> : <EmptyState title="Workspace route unavailable" description="Choose a destination from the navigation." />

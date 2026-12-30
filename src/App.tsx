@@ -11,8 +11,9 @@ import { auditRows as fixtureAudit, cameras as fixtureCameras, detections as fix
 import type { Alert, Camera as CameraRecord, Detection, Incident, ModelVersion, TableItem, UserRecord, ZoneRecord } from './data'
 import { Badge, Button, IconButton, keepDialogFocus, PageHeading, Panel, TextField } from './components'
 import { PageView } from './pages'
+import { ConnectedWorkspaceRouter } from './ConnectedWorkspaceRouter'
 import { appConfig } from './config/env'
-import { AccountGate, AccountPage, allowedPaths } from './account'
+import { AccountGate, allowedPaths } from './account'
 import { logout, type Account } from './services/auth'
 
 type NavItem = { label: string; path: string; icon: LucideIcon }
@@ -49,8 +50,8 @@ function readStored<T>(key: string, fallback: T): T {
   try { const value = localStorage.getItem(key); return value ? JSON.parse(value) as T : fallback } catch { return fallback }
 }
 
-function useStoredState<T>(key: string, initial: T): [T, (value: T | ((current: T) => T)) => void] {
-  const persist = appConfig.isDemo || key === 'oraf.theme'
+function useStoredState<T>(key: string, initial: T, demoMode = appConfig.isDemo): [T, (value: T | ((current: T) => T)) => void] {
+  const persist = demoMode || key === 'oraf.theme'
   const [value, setValue] = useState<T>(() => persist ? readStored(key, initial) : initial)
   useEffect(() => { if (persist) localStorage.setItem(key, JSON.stringify(value)) }, [key, value, persist])
   return [value, setValue]
@@ -228,30 +229,31 @@ function NotFound({ navigate }: { navigate: (path: string) => void }) {
   return <main className="not-found"><div className="not-found-mark">404</div><div className="eyebrow">PAGE NOT FOUND</div><h1>This workspace location is unavailable.</h1><p>The link may be outdated or the route may not be enabled in this build.</p><Button variant="primary" onClick={() => navigate('/')}>Return to command center</Button></main>
 }
 
-export default function App() {
-  return appConfig.isDemo ? <Workspace /> : <AccountGate>{user => <Workspace key={user.id} account={user} />}</AccountGate>
+export default function App({ mode }: { mode?: 'demo' | 'connected' } = {}) {
+  const isDemo = mode ? mode === 'demo' : appConfig.isDemo
+  return isDemo ? <Workspace demoMode /> : <AccountGate>{user => <Workspace key={user.id} account={user} demoMode={false} />}</AccountGate>
 }
 
-function Workspace({ account }: { account?: Account }) {
+function Workspace({ account, demoMode = appConfig.isDemo }: { account?: Account; demoMode?: boolean }) {
   const location = useLocation()
   const navigateTo = useNavigate()
   const path = location.pathname
   const navigate = (next: string) => navigateTo(next)
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('oraf.sidebar') === 'collapsed')
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [factory, setFactory] = useStoredState('oraf.factory', 'All facilities')
-  const [theme, setTheme] = useStoredState<'dark' | 'light'>('oraf.theme', 'dark')
-  const [role, setRole] = useStoredState<DemoRole>('oraf.demoRole', 'SAFETY_OFFICER')
-  const [factoryNames, setFactoryNames] = useStoredState('oraf.factories', factories)
-  const [zoneRecords, setZoneRecords] = useStoredState<ZoneRecord[]>('oraf.zones', initialZones)
-  const [audit, setAudit] = useStoredState<TableItem[]>('oraf.audit', fixtureAudit)
-  const [incidents, setIncidents] = useStoredState<Incident[]>('oraf.incidents', initialIncidents)
-  const [alerts, setAlerts] = useStoredState<Alert[]>('oraf.alerts', initialAlerts)
-  const [cameras, setCameras] = useStoredState<CameraRecord[]>('oraf.cameras', fixtureCameras)
-  const [users, setUsers] = useStoredState<UserRecord[]>('oraf.users', initialUsers)
-  const [detections, setDetections] = useStoredState<Detection[]>('oraf.detections', fixtureDetections)
-  const [evidence, setEvidence] = useStoredState<TableItem[]>('oraf.evidence', fixtureEvidence)
-  const [models, setModels] = useStoredState<ModelVersion[]>('oraf.models', fixtureModels)
+  const [factory, setFactory] = useStoredState('oraf.factory', 'All facilities', demoMode)
+  const [theme, setTheme] = useStoredState<'dark' | 'light'>('oraf.theme', 'dark', demoMode)
+  const [role, setRole] = useStoredState<DemoRole>('oraf.demoRole', 'SAFETY_OFFICER', demoMode)
+  const [factoryNames, setFactoryNames] = useStoredState('oraf.factories', factories, demoMode)
+  const [zoneRecords, setZoneRecords] = useStoredState<ZoneRecord[]>('oraf.zones', initialZones, demoMode)
+  const [audit, setAudit] = useStoredState<TableItem[]>('oraf.audit', fixtureAudit, demoMode)
+  const [incidents, setIncidents] = useStoredState<Incident[]>('oraf.incidents', initialIncidents, demoMode)
+  const [alerts, setAlerts] = useStoredState<Alert[]>('oraf.alerts', initialAlerts, demoMode)
+  const [cameras, setCameras] = useStoredState<CameraRecord[]>('oraf.cameras', fixtureCameras, demoMode)
+  const [users, setUsers] = useStoredState<UserRecord[]>('oraf.users', initialUsers, demoMode)
+  const [detections, setDetections] = useStoredState<Detection[]>('oraf.detections', fixtureDetections, demoMode)
+  const [evidence, setEvidence] = useStoredState<TableItem[]>('oraf.evidence', fixtureEvidence, demoMode)
+  const [models, setModels] = useStoredState<ModelVersion[]>('oraf.models', fixtureModels, demoMode)
   const [toast, setToast] = useState('')
   const [toastId, setToastId] = useState(0)
   useEffect(() => { setMobileOpen(false) }, [location.key])
@@ -293,10 +295,26 @@ function Workspace({ account }: { account?: Account }) {
       factory={factory} factoryNames={factoryNames} setFactory={setFactory}
     />
     <div className="main-column" inert={mobileOpen}>
-      {account ? <header className="topbar"><IconButton className="mobile-menu" icon={Menu} label="Open navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen(true)} />
-        <b>{account.full_name}</b><div className="topbar-actions"><Button onClick={() => navigate('/profile')}>My profile</Button>
-        <Button onClick={() => void logout().catch(() => notify('Sign-out could not be confirmed. Please retry.'))}>Sign out</Button></div></header> : <Topbar path={path} factory={factory} setFactory={setFactory} factoryNames={factoryNames} theme={theme} setTheme={setTheme} mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(open => !open)} incidents={incidents} cameras={cameras} alerts={alerts} navigate={navigate} role={role} setRole={setRole} />}
-      <main className="content"><div className="content-inner">{account ? <AccountPage user={account} title={groups.flatMap(group => group.items).find(item => item.path === path)?.label ?? 'Workspace'} /> : path === '/profile' ? <ProfilePage notify={notify} /> : !rolePaths[role].has(path) ? <div className="permission-denied"><div className="auth-symbol"><ShieldAlert size={20} /></div><div className="eyebrow">ROLE PERMISSION PREVIEW</div><h1>Access is limited for {roleNames[role]}.</h1><p>This demo role does not include this workspace module. Select another role from the profile menu to preview its navigation. A backend must enforce production permissions.</p><Button variant="primary" onClick={() => navigate('/')}>Return to command center</Button></div> : <PageView key={`${path}${location.search}`} path={path} search={location.search} navigate={navigate} theme={theme} setTheme={setTheme} factory={factory} setFactory={setFactory} factoryNames={factoryNames} setFactoryNames={setFactoryNames} zoneRecords={zoneRecords} setZoneRecords={setZoneRecords} audit={audit} recordAudit={recordAudit} notify={notify} incidents={incidents} setIncidents={setIncidents} alerts={alerts} setAlerts={setAlerts} cameras={cameras} setCameras={setCameras} users={users} setUsers={setUsers} detections={detections} setDetections={setDetections} evidence={evidence} setEvidence={setEvidence} models={models} setModels={setModels} />}</div></main>
+      {account ? <header className="topbar">
+        <div className="topbar-left"><IconButton className="mobile-menu" icon={Menu} label="Open navigation" aria-expanded={mobileOpen} aria-controls="primary-sidebar" onClick={() => setMobileOpen(true)} />
+          <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><b>{path === '/profile' ? 'My profile' : groups.flatMap(group => group.items).find(item => item.path === path)?.label ?? 'Workspace'}</b></div>
+        </div>
+        <div className="topbar-actions"><span>{account.full_name}</span><IconButton icon={theme === 'dark' ? Sun : Moon} label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+          <Button onClick={() => navigate('/profile')}>My profile</Button>
+          <Button onClick={() => void logout().catch(() => notify('Sign-out could not be confirmed. Please retry.'))}>Sign out</Button>
+        </div>
+      </header> : <Topbar path={path} factory={factory} setFactory={setFactory} factoryNames={factoryNames} theme={theme} setTheme={setTheme} mobileOpen={mobileOpen} toggleMobile={() => setMobileOpen(open => !open)} incidents={incidents} cameras={cameras} alerts={alerts} navigate={navigate} role={role} setRole={setRole} />}
+      <main className="content"><div className="content-inner">{account ? <ConnectedWorkspaceRouter
+        key={`${path}${location.search}`}
+        account={account}
+        path={path}
+        search={location.search}
+        navigate={navigate}
+        notify={notify}
+        setFactory={setFactory}
+        setFactoryNames={setFactoryNames}
+        setZoneRecords={setZoneRecords}
+      /> : path === '/profile' ? <ProfilePage notify={notify} /> : !rolePaths[role].has(path) ? <div className="permission-denied"><div className="auth-symbol"><ShieldAlert size={20} /></div><div className="eyebrow">ROLE PERMISSION PREVIEW</div><h1>Access is limited for {roleNames[role]}.</h1><p>This demo role does not include this workspace module. Select another role from the profile menu to preview its navigation. A backend must enforce production permissions.</p><Button variant="primary" onClick={() => navigate('/')}>Return to command center</Button></div> : <PageView key={`${path}${location.search}`} demoMode={demoMode} path={path} search={location.search} navigate={navigate} theme={theme} setTheme={setTheme} factory={factory} setFactory={setFactory} factoryNames={factoryNames} setFactoryNames={setFactoryNames} zoneRecords={zoneRecords} setZoneRecords={setZoneRecords} audit={audit} recordAudit={recordAudit} notify={notify} incidents={incidents} setIncidents={setIncidents} alerts={alerts} setAlerts={setAlerts} cameras={cameras} setCameras={setCameras} users={users} setUsers={setUsers} detections={detections} setDetections={setDetections} evidence={evidence} setEvidence={setEvidence} models={models} setModels={setModels} />}</div></main>
       <footer className="app-footer"><span><span className="footer-mark">O</span> ORAF-YOLO <span className="footer-divider">/</span> Industrial safety intelligence</span><span><i className="status-dot amber" />{account ? 'Authenticated workspace' : 'Demonstration workspace'}</span><span>Frontend integration scaffold</span></footer>
     </div>
     {toast && <Toast key={toastId} message={toast} onClose={() => setToast('')} />}

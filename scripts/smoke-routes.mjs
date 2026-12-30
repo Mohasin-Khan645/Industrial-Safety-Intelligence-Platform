@@ -3,6 +3,10 @@ import { renderToString } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { createServer } from 'vite'
 
+// This route smoke checks the demo shell. Connected routing is covered by
+// App.connected.test.tsx with the authenticated API mocked explicitly.
+process.env.VITE_DEMO_MODE = 'true'
+
 const storage = new Map([['oraf.demoRole', JSON.stringify('ADMIN')]])
 globalThis.localStorage = {
   getItem: key => storage.get(key) ?? null,

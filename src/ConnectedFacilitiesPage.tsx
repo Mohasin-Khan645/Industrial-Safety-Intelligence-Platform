@@ -132,8 +132,8 @@ export function ConnectedFacilitiesPage({
     </form>
   }
 
-  return <><PageHeading eyebrow="SITE DIRECTORY · CONNECTED" title="Factories & zones" description="Manage facilities and membership using the authenticated API." />
-    {error && <p className="form-error" role="alert">{error}</p>}
+  return <><PageHeading eyebrow="SITE DIRECTORY · CONNECTED" title="Factories & zones" description="Manage facilities and membership using the authenticated API." actions={<Button onClick={() => void refresh()}>Refresh</Button>} />
+    {error && <div className="form-error" role="alert"><p>{error}</p><Button onClick={() => void refresh()}>Retry</Button></div>}
     {loading ? <Panel title="Loading facilities"><p>Loading the facility hierarchy…</p></Panel> : <>
       <Panel title="Factory directory" subtitle="Only facilities accessible to your account are listed.">
         <TextField label="Search factories" value={search} onChange={setSearch} />

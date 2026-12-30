@@ -159,11 +159,24 @@ async def test_allowed_preflight(client: AsyncClient) -> None:
     assert UUID(response.headers["x-request-id"]).version == 4
 
 
+async def test_delete_preflight_is_allowed_for_record_unlinking(client: AsyncClient) -> None:
+    response = await client.options(
+        "/api/v1/incidents/id/detections/id",
+        headers={
+            "Origin": ORIGIN,
+            "Access-Control-Request-Method": "DELETE",
+            "Access-Control-Request-Headers": "content-type,x-request-id",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == ORIGIN
+    assert "DELETE" in response.headers["access-control-allow-methods"]
+
+
 @pytest.mark.parametrize(
     "override",
     [
         {"Origin": "https://other.example.test"},
-        {"Access-Control-Request-Method": "DELETE"},
         {"Access-Control-Request-Headers": "X-Unknown"},
     ],
 )

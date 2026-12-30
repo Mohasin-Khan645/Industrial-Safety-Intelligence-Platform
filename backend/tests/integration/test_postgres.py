@@ -34,12 +34,12 @@ def test_migrate_fresh_database(
     assert "0001" not in output.getvalue()
     command.upgrade(config, "head")
     command.current(config)
-    assert "0004 (head)" in output.getvalue()
+    assert "0005 (head)" in output.getvalue()
     command.downgrade(config, "0001")
     command.upgrade(config, "head")
     command.check(config)
     generated = command.revision(config, message="check template", autogenerate=True)
-    assert generated.down_revision == "0004"
+    assert generated.down_revision == "0005"
 
 
 @pytest.mark.anyio
