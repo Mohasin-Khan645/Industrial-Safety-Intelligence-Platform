@@ -105,7 +105,7 @@ async def create_detection(
         provenance=detection.provenance,
         camera_id=str(camera.id),
     )
-    create_detection_alert(session, user, detection)
+    await create_detection_alert(session, user, detection)
     await commit_changes(session)
     await session.refresh(detection)
     return detection_output(detection)

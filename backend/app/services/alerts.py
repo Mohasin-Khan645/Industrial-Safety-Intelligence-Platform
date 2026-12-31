@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.access import require_factory
 from app.models import Alert, Detection, Incident, User
+from app.services.notifications import create_alert_notifications
 from app.services.workplace_records import audit_event
 
 SEVERITY_PRIORITY = {
@@ -28,7 +29,7 @@ def alert_priority(severity: str, requested_priority: str) -> str:
     return minimum
 
 
-def create_incident_alert(session: AsyncSession, actor: User, incident: Incident) -> Alert:
+async def create_incident_alert(session: AsyncSession, actor: User, incident: Incident) -> Alert:
     description = incident.description or f"Incident {incident.incident_number}: {incident.title}"
     alert = Alert(
         id=uuid4(),
@@ -42,7 +43,7 @@ def create_incident_alert(session: AsyncSession, actor: User, incident: Incident
         priority=alert_priority(incident.severity, incident.priority),
     )
     session.add(alert)
-    audit_event(
+    event_id = audit_event(
         session,
         actor,
         "alert",
@@ -53,10 +54,11 @@ def create_incident_alert(session: AsyncSession, actor: User, incident: Incident
         severity=alert.severity,
         priority=alert.priority,
     )
+    await create_alert_notifications(session, actor, alert, "created", event_id)
     return alert
 
 
-def create_detection_alert(
+async def create_detection_alert(
     session: AsyncSession, actor: User, detection: Detection
 ) -> Alert | None:
     if detection.provenance != "external" or detection.severity not in {"high", "critical"}:
@@ -77,7 +79,7 @@ def create_detection_alert(
         priority=SEVERITY_PRIORITY[detection.severity],
     )
     session.add(alert)
-    audit_event(
+    event_id = audit_event(
         session,
         actor,
         "alert",
@@ -89,6 +91,7 @@ def create_detection_alert(
         severity=alert.severity,
         priority=alert.priority,
     )
+    await create_alert_notifications(session, actor, alert, "created", event_id)
     return alert
 
 
@@ -161,5 +164,5 @@ def alert_audit(
     alert: Alert,
     action: str,
     **metadata: str,
-) -> None:
-    audit_event(session, actor, "alert", alert.id, action, **metadata)
+) -> UUID:
+    return audit_event(session, actor, "alert", alert.id, action, **metadata)

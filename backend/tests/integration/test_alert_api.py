@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import event, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,12 +22,16 @@ from app.models import (
     FactoryMembership,
     Floor,
     Incident,
+    Notification,
+    Role,
     User,
+    UserNotificationPreference,
     UserRole,
     Zone,
 )
 from app.schemas.auth import Profile
 from app.schemas.workplace import IncidentCreate
+from app.services.notifications import create_alert_notifications
 
 pytestmark = [pytest.mark.integration, pytest.mark.anyio]
 API = "/api/v1"
@@ -181,6 +185,37 @@ async def create_assignee(
         return assignee
 
 
+async def create_notification_recipient(
+    harness: AlertApi,
+    role_code: str = "operator",
+    factory_id: UUID | None = None,
+    status: str = "active",
+) -> User:
+    async with harness.app.state.database.sessions() as session:
+        recipient = User(
+            full_name="Inbox Recipient",
+            email=f"{uuid4().hex}@example.test",
+            password_hash="integration-only-hash",
+            status=status,
+            email_verified=True,
+            failed_logins=0,
+        )
+        session.add(recipient)
+        await session.flush()
+        session.add(UserRole(user_id=recipient.id, role_code=role_code))
+        if factory_id is not None:
+            session.add(
+                FactoryMembership(
+                    user_id=recipient.id,
+                    factory_id=factory_id,
+                    assigned_by=harness.actor.id,
+                )
+            )
+        await session.commit()
+        await session.refresh(recipient)
+        return recipient
+
+
 async def test_incident_creation_generates_one_alert_and_updates_do_not_duplicate(
     alert_api: AlertApi,
 ) -> None:
@@ -241,6 +276,7 @@ async def test_detection_alert_generation_respects_provenance_and_severity(
 
 
 async def test_alert_lifecycle_endpoints_audit_and_preserve_history(alert_api: AlertApi) -> None:
+    recipient = await create_notification_recipient(alert_api, factory_id=alert_api.factory_id)
     incident = await create_incident(alert_api)
     alert = (await get_alerts(alert_api))[0]
     alert_id = alert["id"]
@@ -279,16 +315,34 @@ async def test_alert_lifecycle_endpoints_audit_and_preserve_history(alert_api: A
                 )
             )
         )
+        notification_events = list(
+            await session.scalars(
+                select(Notification.event_type)
+                .where(
+                    Notification.recipient_user_id == recipient.id,
+                    Notification.alert_id == UUID(alert_id),
+                )
+                .order_by(Notification.created_at, Notification.event_type)
+            )
+        )
     assert actions.count("created") == 1
     assert actions.count("acknowledged") == 1
     assert actions.count("escalated") == 1
     assert actions.count("resolved") == 1
     assert actions.count("closed") == 1
+    assert sorted(notification_events) == [
+        "acknowledged",
+        "closed",
+        "created",
+        "escalated",
+        "resolved",
+    ]
 
 
 async def test_alert_assignment_validates_membership_role_and_active_status(
     alert_api: AlertApi,
 ) -> None:
+    recipient = await create_notification_recipient(alert_api, factory_id=alert_api.factory_id)
     await create_incident(alert_api)
     alert_id = (await get_alerts(alert_api))[0]["id"]
     assignee = await create_assignee(alert_api, factory_id=alert_api.factory_id)
@@ -299,6 +353,16 @@ async def test_alert_assignment_validates_membership_role_and_active_status(
     )
     assert assigned.status_code == 200, assigned.text
     assert assigned.json()["assigned_user_id"] == str(assignee.id)
+    async with alert_api.app.state.database.sessions() as session:
+        assignment_events = list(
+            await session.scalars(
+                select(Notification.event_type).where(
+                    Notification.recipient_user_id == recipient.id,
+                    Notification.alert_id == UUID(alert_id),
+                )
+            )
+        )
+    assert assignment_events.count("assignment_changed") == 1
     unassigned = await alert_api.client.patch(
         f"{API}/alerts/{alert_id}/assignment", json={"assigned_user_id": None}
     )
@@ -428,12 +492,333 @@ async def test_concurrent_acknowledgements_are_idempotent_and_audited_once(
     assert count == 1
 
 
+async def test_notification_fanout_inbox_read_state_and_preferences(
+    alert_api: AlertApi,
+) -> None:
+    recipient = await create_notification_recipient(alert_api, factory_id=alert_api.factory_id)
+    incident = await create_incident(alert_api)
+    alert = (await get_alerts(alert_api))[0]
+
+    actor_inbox = await alert_api.client.get(f"{API}/notifications")
+    assert actor_inbox.status_code == 200
+    assert actor_inbox.json()["total"] == 0
+    recipient_profile = Profile(
+        id=recipient.id,
+        full_name=recipient.full_name,
+        email=recipient.email,
+        status=recipient.status,
+        email_verified=recipient.email_verified,
+        roles=["operator"],
+        permissions=["alerts.read"],
+    )
+    alert_api.app.dependency_overrides[get_current_user] = lambda: recipient
+    alert_api.app.dependency_overrides[current_profile] = lambda: recipient_profile
+    inbox = await alert_api.client.get(f"{API}/notifications")
+    assert inbox.status_code == 200, inbox.text
+    assert inbox.json()["total"] == 1
+    notification = inbox.json()["items"][0]
+    assert notification["alert_id"] == alert["id"]
+    assert notification["event_type"] == "created"
+    assert notification["metadata_json"]["severity"] == "critical"
+    filtered = await alert_api.client.get(
+        f"{API}/notifications?severity=critical&event_type=created"
+    )
+    assert filtered.status_code == 200
+    assert filtered.json()["total"] == 1
+
+    count = await alert_api.client.get(f"{API}/notifications/unread-count")
+    assert count.status_code == 200
+    assert count.json()["count"] == 1
+    marked = await alert_api.client.patch(f"{API}/notifications/{notification['id']}/read")
+    first_read_at = marked.json()["read_at"]
+    repeated = await alert_api.client.patch(f"{API}/notifications/{notification['id']}/read")
+    assert marked.status_code == repeated.status_code == 200
+    assert repeated.json()["read_at"] == first_read_at
+    assert (await alert_api.client.get(f"{API}/notifications/unread-count")).json()["count"] == 0
+
+    preferences = await alert_api.client.get(f"{API}/notifications/preferences")
+    assert preferences.status_code == 200
+    saved = await alert_api.client.put(
+        f"{API}/notifications/preferences",
+        json={
+            "factory_id": str(alert_api.factory_id),
+            "in_app_enabled": True,
+            "minimum_severity": "critical",
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["minimum_severity"] == "critical"
+
+    async with alert_api.app.state.database.sessions() as session:
+        alert_record = await session.get(Alert, UUID(alert["id"]))
+        preference = await session.get(
+            UserNotificationPreference,
+            saved.json()["id"],
+        )
+        assert alert_record is not None and preference is not None
+        event_id = uuid4()
+        await create_alert_notifications(
+            session, alert_api.actor, alert_record, "escalated", event_id
+        )
+        await create_alert_notifications(
+            session, alert_api.actor, alert_record, "escalated", event_id
+        )
+        await session.commit()
+        rows = list(
+            await session.scalars(
+                select(Notification).where(
+                    Notification.recipient_user_id == recipient.id,
+                    Notification.event_id == event_id,
+                )
+            )
+        )
+    assert len(rows) == 1
+
+    alert_api.app.dependency_overrides[get_current_user] = lambda: alert_api.actor
+    alert_api.app.dependency_overrides[current_profile] = lambda: alert_api.profile
+    assignment_alert_id = UUID(alert["id"])
+    reassigned = await alert_api.client.post(f"{API}/alerts/{assignment_alert_id}/acknowledge")
+    assert reassigned.status_code == 200
+    alert_api.app.dependency_overrides[get_current_user] = lambda: recipient
+    alert_api.app.dependency_overrides[current_profile] = lambda: recipient_profile
+    assert (await alert_api.client.get(f"{API}/notifications?read=unread")).json()["total"] == 2
+    read_all = await alert_api.client.post(f"{API}/notifications/read-all")
+    assert read_all.status_code == 200
+    assert read_all.json()["updated"] == 2
+    assert incident["id"] == alert["incident_id"]
+
+
+async def test_notification_ownership_and_factory_scope_are_enforced(
+    alert_api: AlertApi,
+) -> None:
+    recipient = await create_notification_recipient(alert_api, factory_id=alert_api.factory_id)
+    await create_incident(alert_api)
+    async with alert_api.app.state.database.sessions() as session:
+        notification = await session.scalar(
+            select(Notification).where(Notification.recipient_user_id == recipient.id)
+        )
+        assert notification is not None
+        alert_record = await session.scalar(select(Alert).where(Alert.id == notification.alert_id))
+        assert alert_record is not None
+        actor_notification = Notification(
+            recipient_user_id=alert_api.actor.id,
+            factory_id=alert_api.factory_id,
+            alert_id=alert_record.id,
+            event_id=uuid4(),
+            event_type="created",
+            title="Actor scoped inbox item",
+            message="This row belongs to another user.",
+        )
+        session.add(actor_notification)
+        await session.commit()
+        actor_notification_id = actor_notification.id
+    foreign_read = await alert_api.client.patch(f"{API}/notifications/{notification.id}/read")
+    forbidden_preference = await alert_api.client.put(
+        f"{API}/notifications/preferences",
+        json={"factory_id": str(uuid4()), "minimum_severity": "high"},
+    )
+    assert foreign_read.status_code == 404
+    assert forbidden_preference.status_code == 404
+
+    target_profile = Profile(
+        id=recipient.id,
+        full_name=recipient.full_name,
+        email=recipient.email,
+        status=recipient.status,
+        email_verified=recipient.email_verified,
+        roles=["operator"],
+        permissions=["alerts.read"],
+    )
+    alert_api.app.dependency_overrides[get_current_user] = lambda: recipient
+    alert_api.app.dependency_overrides[current_profile] = lambda: target_profile
+    own_notification = await alert_api.client.get(f"{API}/notifications")
+    assert own_notification.status_code == 200
+    assert own_notification.json()["total"] == 1
+    read_all = await alert_api.client.post(f"{API}/notifications/read-all")
+    assert read_all.status_code == 200
+    async with alert_api.app.state.database.sessions() as session:
+        actor_notification = await session.get(Notification, actor_notification_id)
+        assert actor_notification is not None
+        assert actor_notification.read_at is None
+
+
+async def test_fanout_excludes_inactive_users_memberships_and_disabled_preferences(
+    alert_api: AlertApi,
+) -> None:
+    eligible = await create_notification_recipient(alert_api, factory_id=alert_api.factory_id)
+    disabled_account = await create_notification_recipient(
+        alert_api, factory_id=alert_api.factory_id, status="disabled"
+    )
+    inactive_membership = await create_notification_recipient(
+        alert_api, factory_id=alert_api.factory_id
+    )
+    disabled_preference = await create_notification_recipient(
+        alert_api, factory_id=alert_api.factory_id
+    )
+    critical_preference = await create_notification_recipient(
+        alert_api, factory_id=alert_api.factory_id
+    )
+    no_membership = await create_notification_recipient(alert_api)
+    global_admin = await create_notification_recipient(alert_api, role_code="super_admin")
+    await create_incident(alert_api)
+    alert = (await get_alerts(alert_api))[0]
+
+    async with alert_api.app.state.database.sessions() as session:
+        membership = await session.scalar(
+            select(FactoryMembership).where(
+                FactoryMembership.user_id == inactive_membership.id,
+                FactoryMembership.factory_id == alert_api.factory_id,
+            )
+        )
+        assert membership is not None
+        membership.status = "inactive"
+        session.add(
+            UserNotificationPreference(
+                user_id=disabled_preference.id,
+                factory_id=alert_api.factory_id,
+                in_app_enabled=False,
+            )
+        )
+        session.add(
+            UserNotificationPreference(
+                user_id=critical_preference.id,
+                factory_id=alert_api.factory_id,
+                in_app_enabled=True,
+                minimum_severity="critical",
+            )
+        )
+        session.add(Role(code="notification_no_read", name="Notification without read"))
+        await session.flush()
+        no_read_permission = User(
+            full_name="No Alert Read Permission",
+            email=f"{uuid4().hex}@example.test",
+            password_hash="integration-only-hash",
+            status="active",
+            email_verified=True,
+            failed_logins=0,
+        )
+        session.add(no_read_permission)
+        await session.flush()
+        session.add_all(
+            [
+                UserRole(user_id=no_read_permission.id, role_code="notification_no_read"),
+                FactoryMembership(
+                    user_id=no_read_permission.id,
+                    factory_id=alert_api.factory_id,
+                    assigned_by=alert_api.actor.id,
+                ),
+            ]
+        )
+        alert_record = await session.get(Alert, UUID(alert["id"]))
+        assert alert_record is not None
+        alert_record.severity = "high"
+        event_id = uuid4()
+        await create_alert_notifications(
+            session, alert_api.actor, alert_record, "escalated", event_id
+        )
+        await session.commit()
+        recipient_ids = list(
+            await session.scalars(
+                select(Notification.recipient_user_id).where(
+                    Notification.alert_id == UUID(alert["id"]),
+                    Notification.event_id == event_id,
+                )
+            )
+        )
+
+    assert recipient_ids == sorted([eligible.id, global_admin.id])
+    assert disabled_account.id not in recipient_ids
+    assert inactive_membership.id not in recipient_ids
+    assert disabled_preference.id not in recipient_ids
+    assert critical_preference.id not in recipient_ids
+    assert no_membership.id not in recipient_ids
+    assert no_read_permission.id not in recipient_ids
+
+    admin_profile = Profile(
+        id=global_admin.id,
+        full_name=global_admin.full_name,
+        email=global_admin.email,
+        status=global_admin.status,
+        email_verified=global_admin.email_verified,
+        roles=["super_admin"],
+        permissions=["alerts.read"],
+    )
+    alert_api.app.dependency_overrides[get_current_user] = lambda: global_admin
+    alert_api.app.dependency_overrides[current_profile] = lambda: admin_profile
+    global_inbox = await alert_api.client.get(f"{API}/notifications")
+    assert global_inbox.status_code == 200
+    assert global_inbox.json()["total"] == 2
+
+
+async def test_concurrent_notification_fanout_deduplicates_recipient_event(
+    alert_api: AlertApi,
+) -> None:
+    recipient = await create_notification_recipient(alert_api, factory_id=alert_api.factory_id)
+    await create_incident(alert_api)
+    alert_id = UUID((await get_alerts(alert_api))[0]["id"])
+    event_id = uuid4()
+
+    async def fan_out_once() -> int:
+        async with alert_api.app.state.database.sessions() as session:
+            alert = await session.get(Alert, alert_id)
+            assert alert is not None
+            count = await create_alert_notifications(
+                session, alert_api.actor, alert, "escalated", event_id
+            )
+            await session.commit()
+            return count
+
+    await asyncio.gather(fan_out_once(), fan_out_once())
+    async with alert_api.app.state.database.sessions() as session:
+        rows = list(
+            await session.scalars(
+                select(Notification).where(
+                    Notification.recipient_user_id == recipient.id,
+                    Notification.event_id == event_id,
+                )
+            )
+        )
+    assert len(rows) == 1
+
+
+async def test_notification_failure_rolls_back_alert_and_source_transaction(
+    alert_api: AlertApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import alerts as alert_service
+
+    async def fail_notification_generation(*args, **kwargs) -> int:
+        raise HTTPException(500, "Notification persistence failed.")
+
+    monkeypatch.setattr(
+        alert_service,
+        "create_alert_notifications",
+        fail_notification_generation,
+    )
+    response = await alert_api.client.post(
+        f"{API}/incidents",
+        json=IncidentCreate(
+            title="Notification rollback test",
+            category="unsafe_behavior",
+            severity="high",
+            zone_id=alert_api.zone_id,
+            occurred_at=datetime.now(UTC),
+        ).model_dump(mode="json"),
+    )
+    assert response.status_code == 500
+
+    async with alert_api.app.state.database.sessions() as session:
+        incident_count = await session.scalar(select(func.count()).select_from(Incident))
+        alert_count = await session.scalar(select(func.count()).select_from(Alert))
+        notification_count = await session.scalar(select(func.count()).select_from(Notification))
+    assert incident_count == alert_count == notification_count == 0
+
+
 async def test_failed_alert_generation_rolls_back_incident(
     alert_api: AlertApi, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.api.v1.endpoints import incidents as incident_endpoint
 
-    def add_invalid_alert(session: AsyncSession, actor: User, incident: Incident) -> None:
+    async def add_invalid_alert(session: AsyncSession, actor: User, incident: Incident) -> None:
         session.add(
             Alert(
                 factory_id=incident.factory_id,

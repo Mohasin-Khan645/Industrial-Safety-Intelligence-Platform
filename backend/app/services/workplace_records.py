@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 from typing import TypeVar
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
 from sqlalchemy import Select, func, select
@@ -35,9 +35,11 @@ def audit_event(
     resource_id: UUID,
     action: str,
     **metadata: str,
-) -> None:
+) -> UUID:
+    event_id = uuid4()
     session.add(
         DomainAudit(
+            id=event_id,
             actor_id=actor.id,
             resource_type=resource_type,
             resource_id=str(resource_id),
@@ -45,6 +47,7 @@ def audit_event(
             metadata_json=metadata,
         )
     )
+    return event_id
 
 
 async def commit_changes(session: AsyncSession) -> None:

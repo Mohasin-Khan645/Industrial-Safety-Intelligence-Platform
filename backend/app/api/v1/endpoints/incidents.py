@@ -69,7 +69,7 @@ async def create_incident(
     )
     session.add(incident)
     await session.flush()
-    create_incident_alert(session, user, incident)
+    await create_incident_alert(session, user, incident)
     audit_event(session, user, "incident", incident.id, "created", status="open")
     await commit_changes(session)
     await session.refresh(incident)

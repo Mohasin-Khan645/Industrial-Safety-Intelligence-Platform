@@ -26,6 +26,7 @@ from app.services.alerts import (
     lock_scoped_alert,
     resolve_alert,
 )
+from app.services.notifications import create_alert_notifications
 from app.services.workplace_records import commit_changes, validate_assignee
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
@@ -173,7 +174,7 @@ async def assign_alert(
     previous_user_id = alert.assigned_user_id
     if previous_user_id != data.assigned_user_id:
         alert.assigned_user_id = data.assigned_user_id
-        alert_audit(
+        event_id = alert_audit(
             session,
             user,
             alert,
@@ -181,6 +182,7 @@ async def assign_alert(
             previous_user_id=str(previous_user_id) if previous_user_id else "",
             assigned_user_id=str(data.assigned_user_id) if data.assigned_user_id else "",
         )
+        await create_alert_notifications(session, user, alert, "assignment_changed", event_id)
     await commit_changes(session)
     await session.refresh(alert)
     return alert
@@ -197,7 +199,8 @@ async def acknowledge(
     alert = await lock_scoped_alert(session, user, alert_id)
     changed = acknowledge_alert(alert, user)
     if changed:
-        alert_audit(session, user, alert, "acknowledged")
+        event_id = alert_audit(session, user, alert, "acknowledged")
+        await create_alert_notifications(session, user, alert, "acknowledged", event_id)
     await commit_changes(session)
     await session.refresh(alert)
     return alert
@@ -213,7 +216,8 @@ async def escalate(
     require_alert_action(principal, "alerts.escalate", legacy=True)
     alert = await lock_scoped_alert(session, user, alert_id)
     escalate_alert(alert, user)
-    alert_audit(session, user, alert, "escalated")
+    event_id = alert_audit(session, user, alert, "escalated")
+    await create_alert_notifications(session, user, alert, "escalated", event_id)
     await commit_changes(session)
     await session.refresh(alert)
     return alert
@@ -230,7 +234,8 @@ async def resolve(
     require_alert_action(principal, "alerts.resolve")
     alert = await lock_scoped_alert(session, user, alert_id)
     resolve_alert(alert, user, data.description)
-    alert_audit(session, user, alert, "resolved")
+    event_id = alert_audit(session, user, alert, "resolved")
+    await create_alert_notifications(session, user, alert, "resolved", event_id)
     await commit_changes(session)
     await session.refresh(alert)
     return alert
@@ -246,7 +251,8 @@ async def close(
     require_alert_action(principal, "alerts.close")
     alert = await lock_scoped_alert(session, user, alert_id)
     close_alert(alert, user)
-    alert_audit(session, user, alert, "closed")
+    event_id = alert_audit(session, user, alert, "closed")
+    await create_alert_notifications(session, user, alert, "closed", event_id)
     await commit_changes(session)
     await session.refresh(alert)
     return alert
