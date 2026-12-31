@@ -1,0 +1,64 @@
+.connected-inbox {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+}
+.connected-inbox select {
+  width: 100%;
+  min-width: 0;
+}
+.connected-inbox > .button {
+  justify-self: start;
+}
+.notification-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: .75rem;
+}
+.inbox-meta, .inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+}
+.inbox-meta, .inbox-actions > span {
+  font-size: .8rem;
+  color: var(--muted);
+}
+.inbox-items {
+  display: grid;
+  gap: .75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.inbox-items li, .notification-fields {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  min-width: 0;
+}
+.inbox-items li.inbox-unread {
+  border-inline-start: 3px solid var(--amber);
+}
+.connected-inbox h3, .connected-inbox p {
+  margin: 0;
+}
+.inbox-actions [aria-pressed=true] {
+  border-color: var(--amber);
+}
+.popover-anchor > .notification-count {
+  pointer-events: none;
+}
+@media (max-width: 650px) {
+  .topbar-actions.connected-actions > .account-name {
+    display: none;
+  }
+  .drawer-content .connected-inbox {
+    padding-inline: 0;
+  }
+}

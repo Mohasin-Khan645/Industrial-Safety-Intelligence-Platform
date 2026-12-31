@@ -1,8 +1,16 @@
 import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 
-export default defineConfig({
+function localApiProxy(mode: string) {
+  const { ORAF_DEV_API_ORIGIN } = loadEnv(mode, '.', 'ORAF_DEV_API_ORIGIN')
+  const target = ORAF_DEV_API_ORIGIN ?? 'http://127.0.0.1:8000'
+  return { '/api/': target, '/health/': target }
+}
+
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  server: { proxy: localApiProxy(mode) },
   test: {
     environment: 'jsdom',
     css: true,
@@ -24,4 +32,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

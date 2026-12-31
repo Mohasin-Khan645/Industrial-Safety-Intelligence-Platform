@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Copy `.env.example` to `.env.local` to configure the future API base URL. The default demo mode does not send requests to an API.
+Copy `.env.example` to `.env.local`. Demo mode uses local records. For the connected inbox, set `VITE_DEMO_MODE=false` and `VITE_API_BASE_URL=/api`. Vite forwards `/api/` and `/health/` to the local backend at `127.0.0.1:8000`. Configure the backend to accept the frontend origin for authentication. In production, route these paths to FastAPI at the frontend origin. This allows factory preference updates with PUT under the existing backend CORS configuration.
 
 ## Checks
 
@@ -24,6 +24,8 @@ npm run build
 `test:routes` renders every application and authentication route through the Vite module loader, checks the expected page title, and checks a restricted role route.
 
 `test:interactions` exercises primary form, persistence, navigation, role-aware, and cross-module workflows in a DOM test environment.
+
+The authentication browser suite uses Chrome and an isolated Docker PostgreSQL database. Run `npm run test:auth-browser` for cross-origin authentication. Set `$env:ORAF_TEST_SAME_ORIGIN = '1'` and run it again to exercise the Vite proxy, mobile notification inbox, individual and bulk reads, and factory preference persistence.
 
 ## Demo behavior
 

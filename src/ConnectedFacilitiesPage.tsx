@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Button, PageHeading, Panel, SelectField, TextField } from './components'
 import { authenticated } from './services/auth'
+import { useNotificationWorkspace } from './notifications/NotificationWorkspace'
 import type { ZoneRecord } from './data'
 
 type Item = { id: string; code: string; name: string; status: string; zone_type?: string; risk?: string | null }
@@ -19,7 +20,11 @@ export function ConnectedFacilitiesPage({
   setZoneRecords: (value: ZoneRecord[]) => void
 }) {
   const [tree, setTree] = useState<Tree[]>([])
-  const [factory, setSelectedFactoryId] = useState('')
+  const workspace = useNotificationWorkspace()
+  const [localFactory, setLocalFactory] = useState('')
+  const requestedFactory = workspace?.factory ?? localFactory
+  const factory = tree.find(item => item.id === requestedFactory)?.id ?? tree[0]?.id ?? ''
+  const setSelectedFactoryId = workspace?.setFactory ?? setLocalFactory
   const [building, setBuilding] = useState('')
   const [floor, setFloor] = useState('')
   const [code, setCode] = useState('')
@@ -71,11 +76,6 @@ export function ConnectedFacilitiesPage({
         events: 0,
         description: '',
       } satisfies ZoneRecord))))))
-      if (!result.some(item => item.id === factory)) {
-        setSelectedFactoryId(result[0]?.id ?? '')
-      }
-      const activeFactory = result.find(item => item.id === factory) ?? result[0]
-      setWorkspaceFactory(activeFactory?.name ?? '')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Facility data could not be loaded.')
     } finally {
@@ -84,6 +84,11 @@ export function ConnectedFacilitiesPage({
   }
 
   useEffect(() => { void refresh() }, [])
+  useEffect(() => {
+    if (loading || error) return
+    const active = tree.find(item => item.id === factory) ?? tree[0]
+    setWorkspaceFactory(active?.name ?? '')
+  }, [tree, factory, loading, error, setWorkspaceFactory])
   useEffect(() => {
     if (!factory || !permissions.includes('factory_memberships.manage')) { setMembers([]); return }
     void authenticated<Page<{ id: string; user_id: string; status: string }>>(`/v1/factories/${factory}/members?limit=100`)
@@ -137,7 +142,13 @@ export function ConnectedFacilitiesPage({
     {loading ? <Panel title="Loading facilities"><p>Loading the facility hierarchy…</p></Panel> : <>
       <Panel title="Factory directory" subtitle="Only facilities accessible to your account are listed.">
         <TextField label="Search factories" value={search} onChange={setSearch} />
-        {tree.length ? <label className="field"><span>Selected factory</span><select value={factory} onChange={event => { const item = tree.find(value => value.id === event.target.value); setSelectedFactoryId(event.target.value); if (item) setWorkspaceFactory(item.name) }}>{tree.filter(item => `${item.code} ${item.name} ${item.status}`.toLowerCase().includes(search.toLowerCase())).map(item => <option key={item.id} value={item.id}>{item.code} · {item.name} · {item.status}</option>)}</select></label> : <p>No accessible facilities are configured.</p>}
+        {tree.length ? <label className="field">
+          <span>Selected factory</span>
+          <select value={factory} onChange={event => setSelectedFactoryId(event.target.value)}>
+            {tree.filter(item => `${item.code} ${item.name} ${item.status}`.toLowerCase().includes(search.toLowerCase()))
+              .map(item => <option key={item.id} value={item.id}>{item.code} · {item.name} · {item.status}</option>)}
+          </select>
+        </label> : <p>No accessible facilities are configured.</p>}
         {createForm('factory')}
         {selected && permissions.includes('factories.manage') && <><Button onClick={() => void rename('factory', selected)}>Rename factory</Button><Button variant="danger" disabled={selected.status === 'archived'} onClick={() => void archive('factory', selected.id)}>Archive selected factory</Button></>}
       </Panel>

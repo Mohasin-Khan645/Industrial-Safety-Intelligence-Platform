@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Account } from './services/auth'
 import { allowedPaths, AccountPage } from './account'
 import { ConnectedCameraPage } from './ConnectedCameraPage'
+import { NotificationInbox } from './notifications/NotificationInbox'
 import { ConnectedFacilitiesPage } from './ConnectedFacilitiesPage'
 import { ConnectedDetectionPage, ConnectedIncidentPage } from './ConnectedWorkplacePages'
 import { Button, EmptyState, PageHeading, Panel } from './components'
@@ -28,7 +29,6 @@ type Readiness = {
 const pendingModules: Record<string, { title: string; description: string }> = {
   '/': { title: 'Command center', description: 'A persisted dashboard aggregation API is not available yet. This connected workspace does not substitute demonstration metrics.' },
   '/monitoring': { title: 'Live monitoring', description: 'Camera inventory is connected, but there is no authorized live preview or real-time monitoring service.' },
-  '/alerts': { title: 'Alert center', description: 'Alert acknowledgement and escalation APIs are not available yet.' },
   '/analytics': { title: 'Analytics & reports', description: 'Persisted analytics and reporting APIs are not available yet.' },
   '/evidence': { title: 'Evidence library', description: 'Evidence metadata and object storage APIs are not available yet.' },
   '/models': { title: 'AI model management', description: 'Model configuration and deployment APIs are not available yet.' },
@@ -111,6 +111,12 @@ export function ConnectedWorkspaceRouter(props: Props) {
   }
 
   switch (path) {
+    case '/alerts':
+      return <>
+        <PageHeading eyebrow="CONNECTED WORKSPACE" title="Notification inbox"
+          description="Alert activity delivered to your account." />
+        <Panel><NotificationInbox canListFactories={account.permissions.includes('factories.read')} /></Panel>
+      </>
     case '/profile':
     case '/users':
       // Keep the connected profile editor and existing live role-permission catalog.

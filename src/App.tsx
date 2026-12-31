@@ -12,6 +12,8 @@ import type { Alert, Camera as CameraRecord, Detection, Incident, ModelVersion, 
 import { Badge, Button, IconButton, keepDialogFocus, PageHeading, Panel, TextField } from './components'
 import { PageView } from './pages'
 import { ConnectedWorkspaceRouter } from './ConnectedWorkspaceRouter'
+import { NotificationBell } from './notifications/NotificationInbox'
+import { NotificationWorkspace, useNotificationWorkspace } from './notifications/NotificationWorkspace'
 import { appConfig } from './config/env'
 import { AccountGate, allowedPaths } from './account'
 import { logout, type Account } from './services/auth'
@@ -231,10 +233,14 @@ function NotFound({ navigate }: { navigate: (path: string) => void }) {
 
 export default function App({ mode }: { mode?: 'demo' | 'connected' } = {}) {
   const isDemo = mode ? mode === 'demo' : appConfig.isDemo
-  return isDemo ? <Workspace demoMode /> : <AccountGate>{user => <Workspace key={user.id} account={user} demoMode={false} />}</AccountGate>
+  if (isDemo) return <Workspace demoMode />
+  return <AccountGate>{user => <NotificationWorkspace key={user.id}>
+    <Workspace account={user} demoMode={false} />
+  </NotificationWorkspace>}</AccountGate>
 }
 
 function Workspace({ account, demoMode = appConfig.isDemo }: { account?: Account; demoMode?: boolean }) {
+  const inbox = useNotificationWorkspace()
   const location = useLocation()
   const navigateTo = useNavigate()
   const path = location.pathname
@@ -291,7 +297,7 @@ function Workspace({ account, demoMode = appConfig.isDemo }: { account?: Account
   return <div className={`app-shell ${collapsed ? 'shell-collapsed' : ''}`}>
     <Sidebar account={account}
       collapsed={collapsed} setCollapsed={setCollapsed} mobileOpen={mobileOpen} closeMobile={() => setMobileOpen(false)}
-      current={path} navigate={navigate} unread={account ? 0 : unread} role={role}
+      current={path} navigate={navigate} unread={account ? inbox?.count ?? 0 : unread} role={role}
       factory={factory} factoryNames={factoryNames} setFactory={setFactory}
     />
     <div className="main-column" inert={mobileOpen}>
@@ -299,7 +305,11 @@ function Workspace({ account, demoMode = appConfig.isDemo }: { account?: Account
         <div className="topbar-left"><IconButton className="mobile-menu" icon={Menu} label="Open navigation" aria-expanded={mobileOpen} aria-controls="primary-sidebar" onClick={() => setMobileOpen(true)} />
           <div className="breadcrumbs"><span>Workspace</span><span className="crumb-slash">/</span><b>{path === '/profile' ? 'My profile' : groups.flatMap(group => group.items).find(item => item.path === path)?.label ?? 'Workspace'}</b></div>
         </div>
-        <div className="topbar-actions"><span>{account.full_name}</span><IconButton icon={theme === 'dark' ? Sun : Moon} label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+        <div className="topbar-actions connected-actions">
+          <span className="account-name">{account.full_name}</span>
+          <NotificationBell key={path} inboxOnPage={path === '/alerts' && allowedPaths(account).has(path)}
+            canListFactories={account.permissions.includes('factories.read')} />
+          <IconButton icon={theme === 'dark' ? Sun : Moon} label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`} onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
           <Button onClick={() => navigate('/profile')}>My profile</Button>
           <Button onClick={() => void logout().catch(() => notify('Sign-out could not be confirmed. Please retry.'))}>Sign out</Button>
         </div>

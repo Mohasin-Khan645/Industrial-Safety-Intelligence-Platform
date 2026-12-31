@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from 'playwright-core'
+import { checkNotificationInbox } from './check-notification-inbox.mjs'
 import { createServer as createViteServer } from 'vite'
 
 const backend = resolve('backend')
@@ -113,7 +114,9 @@ try {
   })
   start(python, ['-m', 'app.main'], backend)
   process.env.VITE_DEMO_MODE = 'false'
-  process.env.VITE_API_BASE_URL = api + '/api'
+  const sameOrigin = process.env.ORAF_TEST_SAME_ORIGIN === '1'
+  process.env.ORAF_DEV_API_ORIGIN = api
+  process.env.VITE_API_BASE_URL = sameOrigin ? '/api' : api + '/api'
   cacheDir = await mkdtemp(resolve(tmpdir(), 'oraf-auth-vite-'))
   vite = await createViteServer({
     cacheDir,
@@ -193,6 +196,11 @@ try {
   await roles.filter({ hasText: 'super admin' }).locator('summary').click()
   await page.getByText('users.deactivate', { exact: true }).waitFor()
   assert.equal(await roles.count(), 6)
+  if (sameOrigin) {
+    await checkNotificationInbox({
+      page, browser, site, credentials: { email: adminEmail, password: adminPassword },
+    })
+  }
   // Expire sessions on the disposable test server and exercise the normal protected request path.
   docker(
     'exec',
