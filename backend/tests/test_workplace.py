@@ -29,7 +29,9 @@ def test_incident_lifecycle_records_resolution_and_reopen() -> None:
     record = incident()
     assert transition_incident(record, "triaged") == "open"
     assert transition_incident(record, "investigating") == "triaged"
-    assert transition_incident(record, "resolved", "Guard replaced and inspected") == "investigating"
+    assert (
+        transition_incident(record, "resolved", "Guard replaced and inspected") == "investigating"
+    )
     assert record.resolved_at is not None
     assert transition_incident(record, "closed") == "resolved"
     assert record.closed_at is not None

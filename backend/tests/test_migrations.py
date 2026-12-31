@@ -14,9 +14,26 @@ def test_migration_history_and_offline_generation(alembic_ini: Path) -> None:
     config = Config(alembic_ini, stdout=history, output_buffer=sql)
     command.history(config)
     assert "0001" in history.getvalue()
+    assert "0006" in history.getvalue()
     command.upgrade(config, "head", sql=True)
-    assert "alembic_version" in sql.getvalue()
-    assert "0001" in sql.getvalue()
+    generated_sql = " ".join(sql.getvalue().split())
+    assert "alembic_version" in generated_sql
+    assert "0001" in generated_sql
+    assert "CREATE TABLE alerts" in generated_sql
+    assert "ck_alerts_acknowledged_lifecycle_details" in generated_sql
+    assert "ck_alerts_escalated_lifecycle_details" in generated_sql
+    assert (
+        "status != 'acknowledged' OR (acknowledged_at IS NOT NULL AND acknowledged_by IS NOT NULL)"
+        in generated_sql
+    )
+    assert (
+        "status != 'escalated' OR (escalated_at IS NOT NULL AND escalated_by IS NOT NULL)"
+        in generated_sql
+    )
+    assert "uq_alerts_detection_id" in generated_sql
+    assert "uq_alerts_incident_id" in generated_sql
+    assert "uq_notifications_recipient_event" in generated_sql
+    assert "fk_notifications_alert_factory_alerts" in generated_sql
 
 
 def test_metadata_names_constraints_consistently() -> None:

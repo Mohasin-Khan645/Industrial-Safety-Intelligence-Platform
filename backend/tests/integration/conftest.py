@@ -1,13 +1,20 @@
 """Each integration run owns an ephemeral server, independent of development settings."""
 
+import asyncio
 import os
 import secrets
 import subprocess
 import time
 from collections.abc import Iterator
+from pathlib import Path
+from uuid import uuid4
 
+import asyncpg
 import pytest
+from alembic import command
+from alembic.config import Config
 from pydantic import SecretStr
+from sqlalchemy.engine import make_url
 
 from app.core.config import Settings
 
@@ -64,5 +71,48 @@ def postgres_url(pytestconfig: pytest.Config) -> Iterator[SecretStr]:
 
 
 @pytest.fixture
-def postgres_settings(postgres_url: SecretStr) -> Settings:
-    return Settings(_env_file=None, database_url=postgres_url, environment="testing")
+def postgres_settings(postgres_url: SecretStr) -> Iterator[Settings]:
+    root_url = make_url(postgres_url.get_secret_value())
+    database_name = f"oraf_test_{uuid4().hex[:16]}"
+
+    async def create_database() -> None:
+        connection = await asyncpg.connect(
+            host=root_url.host,
+            port=root_url.port,
+            user=root_url.username,
+            password=root_url.password,
+            database=root_url.database,
+        )
+        try:
+            await connection.execute(f'CREATE DATABASE "{database_name}"')
+        finally:
+            await connection.close()
+
+    async def drop_database() -> None:
+        connection = await asyncpg.connect(
+            host=root_url.host,
+            port=root_url.port,
+            user=root_url.username,
+            password=root_url.password,
+            database=root_url.database,
+        )
+        try:
+            await connection.execute(f'DROP DATABASE IF EXISTS "{database_name}"')
+        finally:
+            await connection.close()
+
+    asyncio.run(create_database())
+    database_url = root_url.set(database=database_name).render_as_string(hide_password=False)
+    settings = Settings(_env_file=None, database_url=database_url, environment="testing")
+    try:
+        yield settings
+    finally:
+        asyncio.run(drop_database())
+
+
+@pytest.fixture
+def migrated_postgres_settings(postgres_settings: Settings, alembic_ini: Path) -> Settings:
+    migration_config = Config(alembic_ini)
+    migration_config.attributes["settings"] = postgres_settings
+    command.upgrade(migration_config, "head")
+    return postgres_settings

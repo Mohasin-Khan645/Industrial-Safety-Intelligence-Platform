@@ -1,3 +1,4 @@
+from .alert import Alert, Notification, UserNotificationPreference
 from .auth_event import AuthEvent
 from .camera import Camera, CameraConnection
 from .domain_audit import DomainAudit
@@ -11,6 +12,7 @@ from .user_role import UserRole
 from .workplace import Detection, Incident, IncidentDetection, IncidentNote
 
 __all__ = [
+    "Alert",
     "AuthEvent",
     "Building",
     "Camera",
@@ -23,11 +25,13 @@ __all__ = [
     "Incident",
     "IncidentDetection",
     "IncidentNote",
+    "Notification",
     "Permission",
     "RefreshSession",
     "Role",
     "RolePermission",
     "User",
+    "UserNotificationPreference",
     "UserRole",
     "Zone",
 ]
