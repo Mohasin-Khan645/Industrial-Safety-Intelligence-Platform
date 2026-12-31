@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Request
 
-from app.api.v1.endpoints import auth, cameras, detections, facilities, health, incidents
+from app.api.v1.endpoints import alerts, auth, cameras, detections, facilities, health, incidents
 from app.schemas.health import ServiceInfo
 
 
@@ -18,6 +18,7 @@ v1.include_router(facilities.router)
 v1.include_router(cameras.router)
 v1.include_router(detections.router)
 v1.include_router(incidents.router)
+v1.include_router(alerts.router)
 
 
 @v1.get("/", tags=["service"])

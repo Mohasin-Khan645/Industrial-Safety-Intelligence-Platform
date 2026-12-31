@@ -15,11 +15,13 @@ def test_migration_history_and_offline_generation(alembic_ini: Path) -> None:
     command.history(config)
     assert "0001" in history.getvalue()
     assert "0006" in history.getvalue()
+    assert "0007" in history.getvalue()
     command.upgrade(config, "head", sql=True)
     generated_sql = " ".join(sql.getvalue().split())
     assert "alembic_version" in generated_sql
     assert "0001" in generated_sql
     assert "CREATE TABLE alerts" in generated_sql
+    assert "ADD COLUMN description TEXT" in generated_sql
     assert "ck_alerts_acknowledged_lifecycle_details" in generated_sql
     assert "ck_alerts_escalated_lifecycle_details" in generated_sql
     assert (

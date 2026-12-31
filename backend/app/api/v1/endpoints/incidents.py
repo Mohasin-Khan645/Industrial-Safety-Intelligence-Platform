@@ -24,6 +24,7 @@ from app.schemas.workplace import (
     Page,
     TimelineItem,
 )
+from app.services.alerts import create_incident_alert
 from app.services.incident_lifecycle import transition_incident
 from app.services.workplace_records import (
     audit_event,
@@ -68,6 +69,7 @@ async def create_incident(
     )
     session.add(incident)
     await session.flush()
+    create_incident_alert(session, user, incident)
     audit_event(session, user, "incident", incident.id, "created", status="open")
     await commit_changes(session)
     await session.refresh(incident)

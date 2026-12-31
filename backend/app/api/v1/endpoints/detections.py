@@ -19,6 +19,7 @@ from app.schemas.workplace import (
     IncidentOut,
     Page,
 )
+from app.services.alerts import create_detection_alert
 from app.services.workplace_records import (
     audit_event,
     camera_in_scope,
@@ -104,6 +105,7 @@ async def create_detection(
         provenance=detection.provenance,
         camera_id=str(camera.id),
     )
+    create_detection_alert(session, user, detection)
     await commit_changes(session)
     await session.refresh(detection)
     return detection_output(detection)

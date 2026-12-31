@@ -98,6 +98,7 @@ class Alert(Base):
     )
     category: Mapped[str] = mapped_column(String(80), nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
     severity: Mapped[str] = mapped_column(String(12), nullable=False)
     priority: Mapped[str] = mapped_column(String(12), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
