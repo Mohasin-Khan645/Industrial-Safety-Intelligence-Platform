@@ -1,4 +1,4 @@
-# ORAF-YOLO backend · B3
+# ORAF-YOLO backend Â· B3
 
 FastAPI serves accounts, authorization, service metadata and health probes. PostgreSQL stores users, access grants, refresh sessions and authentication events. The React application supports connected accounts and a separate local demo.
 
@@ -122,7 +122,7 @@ Open `http://127.0.0.1:5173/register`. Use the same hostname for the browser and
 
 | Method and path under `/api/v1` | Inputs and behavior |
 | --- | --- |
-| POST `/auth/register` | `full_name`, `email`, `password` (15–128 characters). Returns an unverified Viewer account. |
+| POST `/auth/register` | `full_name`, `email`, `password` (15â€“128 characters). Returns an unverified Viewer account. |
 | POST `/auth/login` | `email`, `password`. Returns a short-lived bearer access token and sets a host-only HttpOnly refresh cookie. |
 | POST `/auth/refresh` | Requires the cookie. Rotates it and returns a new access token. |
 | POST `/auth/logout` | Revokes the cookie's session family and clears the cookie. Repeat calls return 204. |
@@ -181,7 +181,7 @@ Review the generated file in `migrations/versions/`, especially renames, drops, 
 - `app/main.py` provides `create_app(settings)` for isolated application instances and a settings-aware Uvicorn entry point. Lifespan startup and shutdown manage readiness and logging.
 - `app/api/v1/router.py` mounts the health router at the server root. Register future business routers on `v1` so they inherit the configured prefix and version. Response models live in `app/schemas/`.
 - `app/core/config.py` validates settings. `app/core/logging.py` emits UTC application logs with level and request ID. The built-in entry point disables raw Uvicorn access logs to avoid recording sensitive query parameters.
-- `app/middleware/request_context.py` accepts one `X-Request-ID` of 1–64 ASCII characters starting with a letter or digit. Subsequent characters may also include `.` `_` `:` and `-`. Missing, duplicate or malformed IDs are replaced by a UUIDv4. The effective ID is available on `request.state.request_id`, in application logs and in the response header. Use opaque identifiers with no sensitive data.
+- `app/middleware/request_context.py` accepts one `X-Request-ID` of 1â€“64 ASCII characters starting with a letter or digit. Subsequent characters may also include `.` `_` `:` and `-`. Missing, duplicate or malformed IDs are replaced by a UUIDv4. The effective ID is available on `request.state.request_id`, in application logs and in the response header. Use opaque identifiers with no sensitive data.
 - `app/core/exceptions.py` returns JSON errors for HTTP failures, invalid requests (422), rejected preflights (400) and unexpected errors (500). Validation details identify the source and error type. Unexpected errors log the exception class without request bodies, exception messages or tracebacks. A failure after headers have been sent cannot replace an in-flight response.
 
 A request to an unknown path with `X-Request-ID: check-42` returns HTTP 404 with this body.
@@ -295,3 +295,38 @@ Migration `0006` follows `0005` and creates `alerts`, `notifications` and `user_
 The permission catalog preserves `alerts.read` and `alerts.manage` and adds `alerts.acknowledge`, `alerts.escalate`, `alerts.assign`, `alerts.resolve` and `alerts.close`. `super_admin`, `factory_admin` and `safety_manager` receive all five action permissions. `safety_officer` receives acknowledge, escalate and resolve. `operator` receives acknowledge. `viewer` receives none. Existing `alerts.manage` grants are retained for compatibility; subsequent lifecycle endpoints must treat it as a legacy acknowledgement/escalation grant only, not as assignment, resolution or closure authorization.
 
 B7.1 establishes persistence and permissions only. It does not yet generate alerts, fan out notifications, expose alert or notification APIs, or deliver email, SMS, browser push, or provider notifications. A downgrade below `0006` removes these tables and their data, including alerts, notifications and preferences; back up operational data before using that downgrade in an environment that contains records.
+
+## Secure evidence storage (B8.1)
+
+Migration `0008` adds an `evidence` table with factory-scoped incident and detection foreign keys, lifecycle checks, upload expiry, and indexes for factory, status, source, uploader, and creation time. Composite source foreign keys prevent evidence from referencing an incident or detection in another factory. Evidence is archived through a status transition and is never physically deleted by the API. `evidence.read` and `evidence.manage` use the existing permission grants and role catalog.
+
+Revision `0009` requires exactly one source per evidence record. Before upgrading a populated `0008` database, review the rows returned by the following query and reconcile their sources using the investigation records.
+
+```sql
+SELECT id, factory_id, incident_id, detection_id
+FROM evidence
+WHERE (incident_id IS NULL) = (detection_id IS NULL);
+```
+
+PostgreSQL validates existing rows during upgrade. Conflicting rows cause the migration transaction to roll back without changing their data. Schedule validation during a maintenance window on larger tables. Downgrading to `0008` drops only the new constraint.
+
+The API uses a private S3-compatible bucket when `ORAF_EVIDENCE_STORAGE_PROVIDER=s3`. Set `ORAF_EVIDENCE_S3_BUCKET` and `ORAF_EVIDENCE_S3_REGION`. An endpoint URL can point to a compatible service. Credentials may be supplied as `ORAF_EVIDENCE_S3_ACCESS_KEY_ID` and `ORAF_EVIDENCE_S3_SECRET_ACCESS_KEY`, or obtained from the AWS workload identity chain. Never put credentials in a checked-in file. Configure the bucket with all four S3 Block Public Access controls enabled and a non-public bucket policy. The readiness response checks these controls and reports object storage independently from PostgreSQL. When the provider is disabled, evidence endpoints return 503 and readiness reports `object_storage=not_configured`.
+
+The runtime image installs the S3 SDK from the project dependency list. Uploads use short-lived presigned single-object PUT requests with an expected size, content type, and S3 SHA-256 checksum. Completion checks the stored size, S3-validated checksum, and the JPEG, PNG, WebP, MP4, or PDF signature before the row becomes available. S3-compatible services must support `ChecksumSHA256` on PUT and checksum-enabled HEAD requests. The API fails closed when checksum metadata is missing. It reads only an initial byte range for signature inspection and does not parse or execute uploaded files.
+
+Routes under `/api/v1`:
+
+| Method and route | Permission | Behavior |
+| --- | --- | --- |
+| POST `/evidence/uploads` | `evidence.manage` | Validate upload metadata and return a private presigned upload URL with required headers. |
+| POST `/evidence/{id}/complete` | `evidence.manage` | Verify stored size, checksum, and file signature. Completion is idempotent. |
+| GET `/evidence` | `evidence.read` | Paginate factory-scoped records with source, category, state, date, and uploader filters. |
+| GET `/evidence/{id}` | `evidence.read` | Return safe evidence metadata. Internal object keys are omitted. |
+| POST `/evidence/{id}/download-url` | `evidence.read` | Issue a short-lived private download URL for available evidence and audit its issuance. |
+| PATCH `/evidence/{id}/archive` | `evidence.manage` | Archive an available record without deleting its object. |
+| PUT `/evidence/{id}/incident` | `evidence.manage` | Reassign incident evidence within the same authorized factory. Detection evidence returns 409. |
+| DELETE `/evidence/{id}/incident` | `evidence.manage` | Returns 409 if removal would leave evidence without a source. Already unlinked detection evidence is unchanged. |
+
+Set `ORAF_EVIDENCE_UPLOAD_URL_EXPIRATION` and `ORAF_EVIDENCE_DOWNLOAD_URL_EXPIRATION` to values from 60 to 3600 seconds. `ORAF_EVIDENCE_MAX_UPLOAD_SIZE_BYTES` defaults to 100 MiB and is capped at 1 GiB. A browser that uploads directly to storage also needs bucket CORS rules for the frontend origin, PUT, `Content-Type`, and `x-amz-checksum-sha256`. Configure those rules narrowly because they are separate from API CORS.
+
+Pending uploads expire and cannot be downloaded. Their presigned URLs expire independently. This milestone does not run a background object cleanup worker, antivirus scanner, or quarantine workflow. Failed verification leaves an inaccessible private object for controlled operator cleanup. Schedule that cleanup only after reviewing audit records. Object storage is external to PostgreSQL transactions, so a storage upload can finish even if the client loses its completion response. Retrying completion is safe. Keep bucket lifecycle retention and backups aligned with evidence archival requirements.

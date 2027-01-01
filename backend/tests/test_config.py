@@ -88,6 +88,19 @@ def test_camera_encryption_key_accepts_only_32_byte_urlsafe_key() -> None:
         Settings(_env_file=None, camera_encryption_key="not-a-real-key")
 
 
+def test_s3_endpoint_requires_https_in_production() -> None:
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            environment="production",
+            cors_origins=[],
+            jwt_signing_key=secrets.token_urlsafe(48),
+            evidence_storage_provider="s3",
+            evidence_s3_bucket="private-evidence",
+            evidence_s3_endpoint_url="http://storage.example.test",
+        )
+
+
 def test_server_uses_validated_settings() -> None:
     settings = Settings(_env_file=None, host="0.0.0.0", port=8081, log_level="WARNING")
     with patch("app.main.Settings", return_value=settings), patch("app.main.uvicorn.run") as run:

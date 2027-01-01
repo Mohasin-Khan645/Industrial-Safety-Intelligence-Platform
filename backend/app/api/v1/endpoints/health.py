@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request, Response, status
 
 from app.db.engine import Database
 from app.schemas.health import DependencyStatus, Liveness, Readiness
+from app.services.evidence_storage import EvidenceStorageError
 
 router = APIRouter(prefix="/health", tags=["health"])
 
@@ -18,16 +19,30 @@ async def ready(request: Request, response: Response) -> Readiness:
     response.headers["Cache-Control"] = "no-store"
     started: bool = request.app.state.ready
     database: Database | None = request.app.state.database
+    storage = request.app.state.evidence_storage
     if not started:
-        dependencies = DependencyStatus(postgresql="not_checked")
+        postgresql = "not_checked"
     elif database is None:
-        dependencies = DependencyStatus(postgresql="not_configured")
+        postgresql = "not_configured"
     elif await database.is_healthy():
-        dependencies = DependencyStatus(postgresql="healthy")
+        postgresql = "healthy"
     else:
-        dependencies = DependencyStatus(postgresql="unavailable")
+        postgresql = "unavailable"
 
-    healthy = dependencies.postgresql == "healthy"
+    storage_status = "not_checked"
+    if started:
+        if storage is None:
+            storage_status = "not_configured"
+        else:
+            try:
+                storage_status = "healthy" if await storage.check() else "unavailable"
+            except EvidenceStorageError:
+                storage_status = "unavailable"
+    dependencies = DependencyStatus(postgresql=postgresql, object_storage=storage_status)
+    healthy = dependencies.postgresql == "healthy" and storage_status in {
+        "healthy",
+        "not_configured",
+    }
     if not healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
     return Readiness(

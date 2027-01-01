@@ -173,6 +173,21 @@ async def test_delete_preflight_is_allowed_for_record_unlinking(client: AsyncCli
     assert "DELETE" in response.headers["access-control-allow-methods"]
 
 
+async def test_put_preflight_is_allowed_for_evidence_incident_linking(
+    client: AsyncClient,
+) -> None:
+    response = await client.options(
+        "/api/v1/evidence/id/incident",
+        headers={
+            "Origin": ORIGIN,
+            "Access-Control-Request-Method": "PUT",
+            "Access-Control-Request-Headers": "content-type,authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert "PUT" in response.headers["access-control-allow-methods"]
+
+
 @pytest.mark.parametrize(
     "override",
     [

@@ -16,6 +16,8 @@ def test_migration_history_and_offline_generation(alembic_ini: Path) -> None:
     assert "0001" in history.getvalue()
     assert "0006" in history.getvalue()
     assert "0007" in history.getvalue()
+    assert "0008" in history.getvalue()
+    assert "0009" in history.getvalue()
     command.upgrade(config, "head", sql=True)
     generated_sql = " ".join(sql.getvalue().split())
     assert "alembic_version" in generated_sql
@@ -36,6 +38,12 @@ def test_migration_history_and_offline_generation(alembic_ini: Path) -> None:
     assert "uq_alerts_incident_id" in generated_sql
     assert "uq_notifications_recipient_event" in generated_sql
     assert "fk_notifications_alert_factory_alerts" in generated_sql
+    assert "CREATE TABLE evidence" in generated_sql
+    assert "ADD CONSTRAINT ck_evidence_exactly_one_source CHECK" in generated_sql
+    assert "ck_evidence_lifecycle_consistency" in generated_sql
+    assert "ck_evidence_file_extension" in generated_sql
+    assert "fk_evidence_incident_factory_incidents" in generated_sql
+    assert "fk_evidence_detection_factory_detections" in generated_sql
 
 
 def test_metadata_names_constraints_consistently() -> None:

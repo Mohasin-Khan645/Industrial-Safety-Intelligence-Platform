@@ -9,6 +9,8 @@ from httpx import ASGITransport, AsyncClient
 from app.core.config import Settings
 from app.main import create_app
 
+pytest_plugins = ["tests.workplace_api"]
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(

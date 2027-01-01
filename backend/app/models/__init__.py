@@ -2,6 +2,7 @@ from .alert import Alert, Notification, UserNotificationPreference
 from .auth_event import AuthEvent
 from .camera import Camera, CameraConnection
 from .domain_audit import DomainAudit
+from .evidence import Evidence
 from .facility import Building, Factory, FactoryMembership, Floor, Zone
 from .permission import Permission
 from .refresh_session import RefreshSession
@@ -19,6 +20,7 @@ __all__ = [
     "CameraConnection",
     "Detection",
     "DomainAudit",
+    "Evidence",
     "Factory",
     "FactoryMembership",
     "Floor",

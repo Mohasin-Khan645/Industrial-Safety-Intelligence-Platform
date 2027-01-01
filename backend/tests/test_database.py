@@ -93,7 +93,11 @@ async def test_readiness_sanitizes_connection_failures(
     assert response.json() == {
         "application": "ready",
         "status": "not_ready",
-        "dependencies": {"postgresql": "unavailable", "yolo": "not_configured"},
+        "dependencies": {
+            "postgresql": "unavailable",
+            "object_storage": "not_configured",
+            "yolo": "not_configured",
+        },
     }
     logs = capsys.readouterr().err
     assert response.headers["x-request-id"] in logs

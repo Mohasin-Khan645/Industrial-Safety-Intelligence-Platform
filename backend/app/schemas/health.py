@@ -16,6 +16,9 @@ class Liveness(BaseModel):
 
 class DependencyStatus(BaseModel):
     postgresql: Literal["not_checked", "not_configured", "healthy", "unavailable"]
+    object_storage: Literal["not_checked", "not_configured", "healthy", "unavailable"] = (
+        "not_configured"
+    )
     yolo: Literal["not_configured"] = "not_configured"
 
 

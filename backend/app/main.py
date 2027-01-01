@@ -22,6 +22,7 @@ from app.core.logging import configure_logging, logger
 from app.db.engine import Database
 from app.middleware.request_context import RequestContextMiddleware
 from app.services.camera_secrets import CameraSecrets
+from app.services.evidence_storage import S3EvidenceStorage
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -35,6 +36,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             application.state.passwords = Passwords(config)
             application.state.tokens = Tokens(config)
             application.state.camera_secrets = CameraSecrets(config.camera_encryption_key)
+            application.state.evidence_storage = (
+                S3EvidenceStorage(config) if config.evidence_storage_provider == "s3" else None
+            )
             logger.info("startup environment=%s", config.environment)
             application.state.ready = True
             try:
@@ -43,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 application.state.ready = False
                 application.state.database = None
                 application.state.camera_secrets = None
+                application.state.evidence_storage = None
                 if database is not None:
                     await database.dispose()
                 logger.info("shutdown")
@@ -58,6 +63,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     application.state.ready = False
     application.state.database = None
+    application.state.evidence_storage = None
     application.state.config = config
     application.include_router(api_router(config.api_prefix))
     application.add_exception_handler(HTTPException, http_error)
@@ -69,7 +75,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ApiCORSMiddleware,
         allow_origins=config.cors_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Content-Type", "X-Request-ID", "X-ORAF-CSRF", "Authorization"],
         expose_headers=["X-Request-ID"],
     )

@@ -34,12 +34,12 @@ def test_migrate_fresh_database(
     assert "0001" not in output.getvalue()
     command.upgrade(config, "head")
     command.current(config)
-    assert "0007 (head)" in output.getvalue()
+    assert "0009 (head)" in output.getvalue()
     command.downgrade(config, "0001")
     command.upgrade(config, "head")
     command.check(config)
     generated = command.revision(config, message="check template", autogenerate=True)
-    assert generated.down_revision == "0007"
+    assert generated.down_revision == "0009"
 
 
 @pytest.mark.anyio
@@ -52,6 +52,7 @@ async def test_real_database_readiness(postgres_settings: Settings) -> None:
         response = await client.get("/health/ready")
         assert response.status_code == 200
         assert response.json()["dependencies"]["postgresql"] == "healthy"
+        assert response.json()["dependencies"]["object_storage"] == "not_configured"
         assert app.state.database.engine.pool.checkedout() == 0
 
 

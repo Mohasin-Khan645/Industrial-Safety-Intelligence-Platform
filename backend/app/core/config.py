@@ -68,6 +68,15 @@ class Settings(BaseSettings):
 
     jwt_signing_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     camera_encryption_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    evidence_storage_provider: Literal["disabled", "s3"] = "disabled"
+    evidence_s3_bucket: str | None = Field(default=None, min_length=3, max_length=63)
+    evidence_s3_region: str = Field(default="us-east-1", min_length=1, max_length=64)
+    evidence_s3_endpoint_url: AnyHttpUrl | None = None
+    evidence_s3_access_key_id: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    evidence_s3_secret_access_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    evidence_upload_url_expiration: int = Field(default=600, ge=60, le=3600)
+    evidence_download_url_expiration: int = Field(default=300, ge=60, le=3600)
+    evidence_max_upload_size_bytes: int = Field(default=104857600, ge=1, le=1073741824)
     jwt_algorithm: Literal["HS256"] = "HS256"
     token_issuer: str = Field(default="oraf-api", min_length=1)
     token_audience: str = Field(default="oraf-workspace", min_length=1)
@@ -168,4 +177,20 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Set ORAF_CORS_ORIGINS explicitly in production (use [] to deny all)"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def validate_evidence_storage(self) -> Self:
+        if self.evidence_storage_provider == "disabled":
+            return self
+        if not self.evidence_s3_bucket:
+            raise ValueError("Set ORAF_EVIDENCE_S3_BUCKET when S3 evidence storage is enabled")
+        if (self.evidence_s3_access_key_id is None) != (self.evidence_s3_secret_access_key is None):
+            raise ValueError("Configure both S3 access credentials or use the instance role")
+        if (
+            self.environment == "production"
+            and self.evidence_s3_endpoint_url is not None
+            and self.evidence_s3_endpoint_url.scheme != "https"
+        ):
+            raise ValueError("Use HTTPS for production S3-compatible storage endpoints")
         return self

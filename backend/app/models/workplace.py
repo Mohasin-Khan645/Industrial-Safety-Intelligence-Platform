@@ -1,5 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
@@ -10,11 +11,15 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.evidence import Evidence
 
 
 class Detection(Base):
@@ -39,6 +44,7 @@ class Detection(Base):
         Index("ix_detections_factory_observed", "factory_id", "observed_at"),
         Index("ix_detections_factory_review", "factory_id", "review_status"),
         Index("ix_detections_camera_observed", "camera_id", "observed_at"),
+        UniqueConstraint("id", "factory_id", name="uq_detections_id_factory_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -73,6 +79,12 @@ class Detection(Base):
     factory = relationship("Factory")
     zone = relationship("Zone")
     incident_links: Mapped[list["IncidentDetection"]] = relationship(back_populates="detection")
+    evidence: Mapped[list["Evidence"]] = relationship(
+        back_populates="detection",
+        primaryjoin="and_(Detection.id == Evidence.detection_id, "
+        "Detection.factory_id == Evidence.factory_id)",
+        foreign_keys="[Evidence.detection_id]",
+    )
 
 
 class Incident(Base):
@@ -94,6 +106,7 @@ class Incident(Base):
         ),
         Index("ix_incidents_factory_status_created", "factory_id", "status", "created_at"),
         Index("ix_incidents_factory_occurred", "factory_id", "occurred_at"),
+        UniqueConstraint("id", "factory_id", name="uq_incidents_id_factory_id"),
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
@@ -129,6 +142,12 @@ class Incident(Base):
     camera = relationship("Camera")
     detection_links: Mapped[list["IncidentDetection"]] = relationship(back_populates="incident")
     notes: Mapped[list["IncidentNote"]] = relationship(back_populates="incident")
+    evidence: Mapped[list["Evidence"]] = relationship(
+        back_populates="incident",
+        primaryjoin="and_(Incident.id == Evidence.incident_id, "
+        "Incident.factory_id == Evidence.factory_id)",
+        foreign_keys="[Evidence.incident_id]",
+    )
 
 
 class IncidentDetection(Base):

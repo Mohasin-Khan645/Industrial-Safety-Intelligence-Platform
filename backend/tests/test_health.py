@@ -54,7 +54,11 @@ async def test_missing_database(client: AsyncClient) -> None:
     assert response.json() == {
         "status": "not_ready",
         "application": "ready",
-        "dependencies": {"postgresql": "not_configured", "yolo": "not_configured"},
+        "dependencies": {
+            "postgresql": "not_configured",
+            "object_storage": "not_configured",
+            "yolo": "not_configured",
+        },
     }
 
 
@@ -70,9 +74,33 @@ async def test_readiness_recovers_without_restart(app: FastAPI, client: AsyncCli
     assert response.json() == {
         "status": "ready",
         "application": "ready",
-        "dependencies": {"postgresql": "healthy", "yolo": "not_configured"},
+        "dependencies": {
+            "postgresql": "healthy",
+            "object_storage": "not_configured",
+            "yolo": "not_configured",
+        },
     }
     assert database.is_healthy.await_count == 2
+
+
+async def test_readiness_reports_storage_failure_separately(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    database = AsyncMock()
+    database.is_healthy.return_value = True
+    storage = AsyncMock()
+    storage.check.return_value = False
+    app.state.ready = True
+    app.state.database = database
+    app.state.evidence_storage = storage
+
+    response = await client.get("/health/ready")
+    assert response.status_code == 503
+    assert response.json()["dependencies"] == {
+        "postgresql": "healthy",
+        "object_storage": "unavailable",
+        "yolo": "not_configured",
+    }
 
 
 async def test_readiness_tracks_lifespan(app: FastAPI) -> None:
@@ -83,7 +111,11 @@ async def test_readiness_tracks_lifespan(app: FastAPI) -> None:
         assert before.json() == {
             "status": "not_ready",
             "application": "not_ready",
-            "dependencies": {"postgresql": "not_checked", "yolo": "not_configured"},
+            "dependencies": {
+                "postgresql": "not_checked",
+                "object_storage": "not_checked",
+                "yolo": "not_configured",
+            },
         }
         async with app.router.lifespan_context(app):
             assert (await client.get("/health/ready")).json()["application"] == "ready"
@@ -131,6 +163,8 @@ async def test_documentation_access(environment: str) -> None:
                 "/api/v1/auth/login",
                 "/api/v1/detections",
                 "/api/v1/incidents",
+                "/api/v1/evidence",
+                "/api/v1/evidence/uploads",
                 "/api/v1/incidents/{incident_id}/timeline",
             } <= paths
             assert all(path.startswith(("/api/v1/", "/health/")) for path in paths)
